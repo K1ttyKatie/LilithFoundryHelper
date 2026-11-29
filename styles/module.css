@@ -444,6 +444,29 @@
   background: var(--lhm-surface);
 }
 
+.lilith-helper-module .lhm-thumb-card.is-editing {
+  border-color: var(--lhm-gold);
+  box-shadow: 0 0 0 1px var(--lhm-gold);
+}
+
+.lilith-helper-module .lhm-thumb-stat-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding-top: 0.35rem;
+  margin-top: auto;
+  border-top: 1px solid var(--lhm-border);
+}
+
+.lilith-helper-module .lhm-thumb-stat-bar > .lhm-badge {
+  max-width: 100%;
+  justify-content: flex-start;
+}
+
+.lilith-helper-module .lhm-picker-panel {
+  border-color: var(--lhm-gold);
+}
+
 .lilith-helper-module .lhm-thumb-card-top {
   display: flex;
   align-items: center;

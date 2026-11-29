@@ -1,18 +1,28 @@
 /**
- * Controller 2: Mass Image-to-NPC Importer (Thumbnail Grid, Inline Edit & Placement Preview)
+ * Controller 2: Mass Image-to-NPC Importer (Thumbnail Grid, Inline Edit, Optional Stat Mapping & Placement Preview)
  */
 import { checkBatchLimit, getReadyScene, isAuthorizedGM } from "../../core/authority.mjs";
+import { runBatch } from "../../core/batch-runner.mjs";
+import { compendiumCache } from "../../core/compendium-cache.mjs";
 import { OUTCOME_STATUS } from "../../core/constants.mjs";
 import { logger, makeRunId } from "../../core/logger.mjs";
 import { sessionRollback } from "../../core/rollback.mjs";
+import {
+  applySourceTemplateToActor,
+  getWorldActorSourceEntries,
+  prepareSourceTemplate
+} from "../../core/stat-map-executor.mjs";
 import { buildFolderOptions } from "../../models/folder-utils.mjs";
 import {
   annotateImporterDuplicates,
   buildImporterPreview,
   computeImporterPlacement,
   filterImageFiles,
-  normalizeFoundryDataPath
+  normalizeFoundryDataPath,
+  resolveRowStatSource,
+  summarizeImporterStatPlan
 } from "../../models/importer-model.mjs";
+import { buildSourceStatSummary, filterAndSortSourcePool } from "../../models/stat-mapper-model.mjs";
 
 export class ImporterController {
   constructor() {
@@ -31,11 +41,45 @@ export class ImporterController {
       prefix: "",
       suffix: ""
     };
+
+    // Optional combined PF2e Stat Mapper state (off by default)
+    this.mapStatsOnImport = false;
+    this.sourceMode = "compendium"; // compendium | world
+    this.searchQuery = "";
+    this.levelFilter = "all";
+    this.sortMode = "name-asc";
+    this.defaultSourceUuid = "";
+    this.defaultSourceSummary = null;
+    this.compendiumEntries = [];
+    this.compendiumLoaded = false;
+    this.isLoadingSources = false;
+    this.showPickerInPreview = false;
+    this.editingRowIndex = null;
+
     this.imageFiles = [];
     this.rows = [];
     this.outcomes = [];
+    this.lastCreatedFolderId = "";
+    this.lastCreatedFolderName = "";
     this.statusMessage = "";
     this.isBusy = false;
+    this.abortController = null;
+  }
+
+  async _ensureCompendiumLoaded(app) {
+    if (this.compendiumLoaded || this.isLoadingSources) return;
+    this.isLoadingSources = true;
+    await app?.renderWorkspace?.();
+    try {
+      this.compendiumEntries = await compendiumCache.getCompendiumNpcs();
+      this.compendiumLoaded = true;
+    } catch (err) {
+      logger.error("Failed loading compendium NPCs for importer", err);
+      ui.notifications.error("Could not load Compendium NPCs (see console).");
+    } finally {
+      this.isLoadingSources = false;
+      await app?.renderWorkspace?.();
+    }
   }
 
   _getExistingNamesLower() {
@@ -58,6 +102,58 @@ export class ImporterController {
     const gridSize = hasScene ? canvas.grid?.size : 100;
     const placement = computeImporterPlacement(includedRows.length, sceneRect, gridSize);
 
+    const statPlan = summarizeImporterStatPlan(this.rows, {
+      mapStatsEnabled: this.mapStatsOnImport,
+      defaultSource: this.defaultSourceSummary
+    });
+
+    const decoratedRows = this.rows.map((r) => {
+      const statSource = resolveRowStatSource(r, {
+        mapStatsEnabled: this.mapStatsOnImport,
+        defaultSource: this.defaultSourceSummary
+      });
+      return {
+        ...r,
+        statSource,
+        isEditingStat: this.editingRowIndex === r.index,
+        isStatCustom: r.statOverrideMode === "custom",
+        isStatBlank: r.statOverrideMode === "none",
+        isStatDefault: r.statOverrideMode === "default"
+      };
+    });
+
+    const editingRow =
+      this.editingRowIndex !== null
+        ? this.rows.find((r) => r.index === this.editingRowIndex) ?? null
+        : null;
+
+    const isPickerOpen =
+      this.mapStatsOnImport &&
+      (this.stage === "configure" || this.showPickerInPreview || this.editingRowIndex !== null);
+
+    let worldActors = [];
+    let pickerState = { displayPool: [], filteredCount: 0, levels: [] };
+    if (isPickerOpen) {
+      worldActors = getWorldActorSourceEntries();
+      const pool = this.sourceMode === "world" ? worldActors : this.compendiumEntries;
+      const selectedUuid = editingRow ? editingRow.customSourceUuid : this.defaultSourceUuid;
+      pickerState = filterAndSortSourcePool(pool, {
+        searchQuery: this.searchQuery,
+        levelFilter: this.levelFilter,
+        sortMode: this.sortMode,
+        selectedUuid,
+        limit: 120
+      });
+    }
+
+    let applyButtonLabel = `Create ${includedRows.length} NPC(s)`;
+    if (this.mapStatsOnImport && statPlan.hasAnyMapped) {
+      applyButtonLabel =
+        statPlan.blankCount === 0
+          ? `Create & Map ${includedRows.length} NPC(s)`
+          : `Create ${includedRows.length} NPC(s) (${statPlan.mappedCount} Mapped)`;
+    }
+
     return {
       stage: this.stage,
       isConfigure: this.stage === "configure",
@@ -71,13 +167,33 @@ export class ImporterController {
       placeTokens: this.placeTokens && hasScene,
       hasScene,
       rules: this.rules,
-      rows: this.rows,
+      mapStatsOnImport: this.mapStatsOnImport,
+      sourceMode: this.sourceMode,
+      isCompendiumSource: this.sourceMode === "compendium",
+      compendiumCount: this.compendiumEntries.length,
+      worldCount: worldActors.length,
+      isLoadingSources: this.isLoadingSources,
+      searchQuery: this.searchQuery,
+      levelFilter: this.levelFilter,
+      levels: pickerState.levels,
+      sortMode: this.sortMode,
+      displayPool: pickerState.displayPool,
+      filteredCount: pickerState.filteredCount,
+      defaultSourceUuid: this.defaultSourceUuid,
+      defaultSourceSummary: this.defaultSourceSummary,
+      isPickerOpen,
+      editingRow,
+      statPlan,
+      applyButtonLabel,
+      rows: decoratedRows,
       includedCount: includedRows.length,
       totalCount: this.rows.length,
       hasInvalid,
       duplicateCount,
       placement,
       outcomes: this.outcomes,
+      lastCreatedFolderId: this.lastCreatedFolderId,
+      lastCreatedFolderName: this.lastCreatedFolderName,
       statusMessage: this.statusMessage,
       isBusy: this.isBusy
     };
@@ -98,6 +214,31 @@ export class ImporterController {
     else if (field === "actorLink") this.actorLink = target.checked;
     else if (field === "placeTokens") {
       this.placeTokens = target.checked;
+      app.renderWorkspace();
+    } else if (field === "mapStatsOnImport") {
+      this.mapStatsOnImport = target.checked;
+      if (!this.mapStatsOnImport) {
+        this.showPickerInPreview = false;
+        this.editingRowIndex = null;
+      } else if (!this.compendiumLoaded) {
+        this._ensureCompendiumLoaded(app);
+      }
+      app.renderWorkspace();
+    } else if (field === "sourceMode") {
+      this.sourceMode = target.value;
+      this.levelFilter = "all";
+      if (this.sourceMode === "compendium" && !this.compendiumLoaded) {
+        this._ensureCompendiumLoaded(app);
+      }
+      app.renderWorkspace();
+    } else if (field === "searchQuery") {
+      this.searchQuery = target.value;
+      app.renderWorkspace();
+    } else if (field === "levelFilter") {
+      this.levelFilter = target.value;
+      app.renderWorkspace();
+    } else if (field === "sortMode") {
+      this.sortMode = target.value;
       app.renderWorkspace();
     } else if (field.startsWith("rule.")) {
       const key = field.slice(5);
@@ -123,14 +264,61 @@ export class ImporterController {
     }
   }
 
-  async handleAction(action, _event, _target, app) {
+  async handleAction(action, _event, target, app) {
     switch (action) {
       case "browseFolder":
         return this._browseFolder(app);
       case "scanFolder":
         return this._scanFolder(app);
+      case "selectSource":
+        return this._selectSource(target.dataset.uuid, app);
+      case "clearDefaultSource":
+        this.defaultSourceUuid = "";
+        this.defaultSourceSummary = null;
+        return app.renderWorkspace();
+      case "openBatchPicker":
+        this.editingRowIndex = null;
+        this.showPickerInPreview = true;
+        if (!this.compendiumLoaded) await this._ensureCompendiumLoaded(app);
+        return app.renderWorkspace();
+      case "openRowPicker":
+        this.editingRowIndex = Number(target.dataset.index);
+        this.showPickerInPreview = true;
+        if (!this.compendiumLoaded) await this._ensureCompendiumLoaded(app);
+        return app.renderWorkspace();
+      case "closePicker":
+        this.editingRowIndex = null;
+        this.showPickerInPreview = false;
+        return app.renderWorkspace();
+      case "setRowStatBlank": {
+        const idx = Number(target.dataset.index);
+        this.rows = this.rows.map((r) =>
+          r.index === idx
+            ? { ...r, statOverrideMode: "none", customSourceUuid: "", customSourceName: "", customSourceLevel: null }
+            : r
+        );
+        if (this.editingRowIndex === idx) {
+          this.editingRowIndex = null;
+          this.showPickerInPreview = false;
+        }
+        return app.renderWorkspace();
+      }
+      case "resetRowStatDefault": {
+        const idx = Number(target.dataset.index);
+        this.rows = this.rows.map((r) =>
+          r.index === idx
+            ? { ...r, statOverrideMode: "default", customSourceUuid: "", customSourceName: "", customSourceLevel: null }
+            : r
+        );
+        return app.renderWorkspace();
+      }
       case "reapplyRules":
-        this.rows = buildImporterPreview(this.imageFiles, this.rules, this._getExistingNamesLower(), []);
+        this.rows = buildImporterPreview(
+          this.imageFiles,
+          this.rules,
+          this._getExistingNamesLower(),
+          this.rows.map((r) => ({ ...r, customEdited: false }))
+        );
         return app.renderWorkspace();
       case "selectAll":
         this.rows = annotateImporterDuplicates(
@@ -146,16 +334,71 @@ export class ImporterController {
         return app.renderWorkspace();
       case "backToConfigure":
         this.stage = "configure";
+        this.editingRowIndex = null;
+        this.showPickerInPreview = false;
         return app.renderWorkspace();
       case "applyImport":
         return this._applyImport(app);
+      case "cancelImport":
+        this.abortController?.abort();
+        return;
+      case "handoffToStatMapper":
+        return this._handoffToStatMapper(app);
       case "resetImporter":
         this.stage = "configure";
         this.rows = [];
         this.outcomes = [];
+        this.editingRowIndex = null;
+        this.showPickerInPreview = false;
         this.statusMessage = "";
         return app.renderWorkspace();
     }
+  }
+
+  async _selectSource(uuid, app) {
+    if (!uuid) return;
+    const doc = await foundry.utils.fromUuid(uuid).catch(() => null);
+    if (!doc) {
+      ui.notifications.warn("Could not load selected source actor.");
+      return;
+    }
+    const summary = buildSourceStatSummary(doc);
+
+    if (this.editingRowIndex !== null) {
+      const idx = this.editingRowIndex;
+      this.rows = this.rows.map((r) =>
+        r.index === idx
+          ? {
+              ...r,
+              statOverrideMode: "custom",
+              customSourceUuid: uuid,
+              customSourceName: summary.name,
+              customSourceLevel: summary.level
+            }
+          : r
+      );
+      this.editingRowIndex = null;
+      this.showPickerInPreview = false;
+    } else {
+      this.defaultSourceUuid = uuid;
+      this.defaultSourceSummary = summary;
+      if (this.stage === "preview") {
+        this.showPickerInPreview = false;
+      }
+    }
+
+    await app.renderWorkspace();
+  }
+
+  async _handoffToStatMapper(app) {
+    const statMapper = app?.controllers?.["stat-mapper"];
+    if (!statMapper) return;
+    const folderLabel = this.lastCreatedFolderName || "Imported NPCs";
+    statMapper.configureForFolder(this.lastCreatedFolderId, {
+      includeSubfolders: false,
+      statusMessage: `Pre-targeted folder "${folderLabel}" from Mass Image-to-NPC.`
+    });
+    await app.selectTool("stat-mapper");
   }
 
   _browseFolder(app) {
@@ -188,6 +431,8 @@ export class ImporterController {
       }
       this.imageFiles = images;
       this.rows = buildImporterPreview(images, this.rules, this._getExistingNamesLower(), []);
+      this.editingRowIndex = null;
+      this.showPickerInPreview = false;
       this.stage = "preview";
       this.statusMessage = `Found ${images.length} image(s) in "${cleanPath}". Review and edit names below.`;
       await app.renderWorkspace();
@@ -215,6 +460,7 @@ export class ImporterController {
     }
 
     this.isBusy = true;
+    this.abortController = new AbortController();
     await app.renderWorkspace();
 
     try {
@@ -225,6 +471,7 @@ export class ImporterController {
         if (!name) {
           ui.notifications.warn("Select an existing Actor folder or enter a new folder name.");
           this.isBusy = false;
+          this.abortController = null;
           return app.renderWorkspace();
         }
         actorFolder = await Folder.create({ name, type: "Actor", folder: null });
@@ -232,17 +479,47 @@ export class ImporterController {
         this.existingFolderId = actorFolder.id;
       }
 
-      const actorPayloads = selected.map((row) => ({
-        name: row.name.trim(),
-        type: "npc",
-        img: row.img,
-        folder: actorFolder.id,
-        prototypeToken: {
-          name: row.name.trim(),
-          texture: { src: row.img },
-          actorLink: this.actorLink
+      const scene = getReadyScene();
+
+      // Resolve and cache unique source templates when optional stat mapping is enabled
+      const resolvedPerRow = selected.map((row) =>
+        resolveRowStatSource(row, {
+          mapStatsEnabled: this.mapStatsOnImport,
+          defaultSource: this.defaultSourceSummary
+        })
+      );
+
+      const templateByUuid = new Map();
+      const failedSourceUuids = new Set();
+      if (this.mapStatsOnImport) {
+        const uniqueUuids = [...new Set(resolvedPerRow.map((r) => r.uuid).filter(Boolean))];
+        if (uniqueUuids.length) {
+          app.updateLiveStatus(`Loading ${uniqueUuids.length} source template(s)...`);
+          await Promise.all(
+            uniqueUuids.map(async (uuid) => {
+              const doc = await foundry.utils.fromUuid(uuid).catch(() => null);
+              if (doc) templateByUuid.set(uuid, prepareSourceTemplate(doc));
+              else failedSourceUuids.add(uuid);
+            })
+          );
         }
-      }));
+      }
+
+      const actorPayloads = selected.map((row, idx) => {
+        const resolved = resolvedPerRow[idx];
+        const template = resolved.uuid ? templateByUuid.get(resolved.uuid) : null;
+        return {
+          name: row.name.trim(),
+          type: template?.sourceObj?.type || "npc",
+          img: row.img,
+          folder: actorFolder.id,
+          prototypeToken: {
+            name: row.name.trim(),
+            texture: { src: row.img },
+            actorLink: this.actorLink
+          }
+        };
+      });
 
       const createdActors = await Actor.createDocuments(actorPayloads);
       const ops = [];
@@ -255,8 +532,66 @@ export class ImporterController {
         label: `Delete ${createdActors.length} created NPC(s)`
       });
 
+      // Apply resolved stat templates onto newly created actors
+      const statOutcomeByActorId = new Map();
+      let mappedCount = 0;
+      if (this.mapStatsOnImport) {
+        const mapJobs = [];
+        createdActors.forEach((actor, idx) => {
+          const resolved = resolvedPerRow[idx];
+          if (!resolved.isMapped) return;
+          if (failedSourceUuids.has(resolved.uuid)) {
+            statOutcomeByActorId.set(actor.id, {
+              status: OUTCOME_STATUS.STALE,
+              detail: `Created in "${actorFolder.name}", but source "${resolved.name}" could not be loaded`
+            });
+            return;
+          }
+          const template = templateByUuid.get(resolved.uuid);
+          if (template) mapJobs.push({ actor, template, resolved });
+        });
+
+        if (mapJobs.length > 0) {
+          const mapResults = await runBatch(
+            mapJobs,
+            async ({ actor, template, resolved }) => {
+              await applySourceTemplateToActor(actor, template, {
+                keepName: true,
+                keepArt: true,
+                actorLinkOverride: this.actorLink
+              });
+              return {
+                status: OUTCOME_STATUS.APPLIED,
+                detail: `Mapped "${resolved.name}"`
+              };
+            },
+            {
+              concurrency: 5,
+              signal: this.abortController.signal,
+              onProgress: (done, total) => app.updateLiveStatus(`Mapping stats ${done} / ${total}...`)
+            }
+          );
+
+          for (const res of mapResults) {
+            const { actor, resolved } = res.item;
+            if (res.status === OUTCOME_STATUS.APPLIED) {
+              mappedCount += 1;
+              statOutcomeByActorId.set(actor.id, {
+                status: OUTCOME_STATUS.APPLIED,
+                mappedName: resolved.name
+              });
+            } else {
+              statOutcomeByActorId.set(actor.id, {
+                status: res.status,
+                detail: `Created in "${actorFolder.name}", stat map ${res.status.toLowerCase()}: ${res.detail}`
+              });
+            }
+          }
+        }
+      }
+
+      // Place tokens after stat mapping so prototypeToken dimensions/vision/disposition reflect the template
       let placedCount = 0;
-      const scene = getReadyScene();
       if (this.placeTokens && scene && createdActors.length > 0) {
         const { positions } = computeImporterPlacement(
           createdActors.length,
@@ -283,16 +618,33 @@ export class ImporterController {
         });
       }
 
-      this.outcomes = createdActors.map((a) => ({
-        label: a.name,
-        status: OUTCOME_STATUS.APPLIED,
-        detail: placedCount > 0 ? `Created in "${actorFolder.name}" + placed on scene` : `Created in "${actorFolder.name}"`
-      }));
-      this.statusMessage = `Created ${createdActors.length} NPC(s) in "${actorFolder.name}"${placedCount ? ` and placed ${placedCount} token(s)` : ""}.`;
+      this.lastCreatedFolderId = actorFolder.id;
+      this.lastCreatedFolderName = actorFolder.name;
+
+      this.outcomes = createdActors.map((a) => {
+        const statInfo = statOutcomeByActorId.get(a.id);
+        if (statInfo && statInfo.status !== OUTCOME_STATUS.APPLIED) {
+          return { label: a.name, status: statInfo.status, detail: statInfo.detail };
+        }
+        const parts = [`Created in "${actorFolder.name}"`];
+        if (statInfo?.mappedName) parts.push(`mapped "${statInfo.mappedName}"`);
+        if (placedCount > 0) parts.push("placed on scene");
+        return {
+          label: a.name,
+          status: OUTCOME_STATUS.APPLIED,
+          detail: parts.join(" • ")
+        };
+      });
+
+      const summaryParts = [`Created ${createdActors.length} NPC(s) in "${actorFolder.name}"`];
+      if (mappedCount > 0) summaryParts.push(`mapped stats on ${mappedCount}`);
+      if (placedCount > 0) summaryParts.push(`placed ${placedCount} token(s)`);
+      this.statusMessage = `${summaryParts.join(", ")}.`;
+
       sessionRollback.record({
         runId: makeRunId(this.id),
         toolId: this.id,
-        toolTitle: "Mass Image-to-NPC Importer",
+        toolTitle: mappedCount > 0 ? "Mass Image-to-NPC + Stat Map" : "Mass Image-to-NPC Importer",
         summary: this.statusMessage,
         operations: ops
       });
@@ -303,7 +655,12 @@ export class ImporterController {
       ui.notifications.error("Mass import failed (see console).");
     } finally {
       this.isBusy = false;
+      this.abortController = null;
       await app.renderAll();
     }
+  }
+
+  dispose() {
+    this.abortController?.abort();
   }
 }

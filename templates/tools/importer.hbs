@@ -30,6 +30,7 @@
       <div class="lhm-row lhm-wrap">
         <label class="lhm-check-inline"><input type="checkbox" data-field="actorLink" {{#if tool.actorLink}}checked{{/if}} /> Link Prototype Token</label>
         <label class="lhm-check-inline"><input type="checkbox" data-field="placeTokens" {{#if tool.placeTokens}}checked{{/if}} {{#unless tool.hasScene}}disabled{{/unless}} /> Place Tokens on Active Scene</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="mapStatsOnImport" {{#if tool.mapStatsOnImport}}checked{{/if}} /> Map PF2e Stats on Import (Optional)</label>
       </div>
 
       <div class="lhm-row lhm-wrap">
@@ -50,11 +51,90 @@
         </button>
       </div>
     </div>
+
+    {{#if tool.mapStatsOnImport}}
+      <div class="lhm-card lhm-picker-panel">
+        <div class="lhm-row lhm-row-between lhm-wrap">
+          <div>
+            <strong>Batch Default Stat Template (Optional)</strong>
+            <div class="lhm-muted">Applied to all imported NPCs unless overridden or set to Blank on individual cards in Preview. Each NPC keeps its imported name and art.</div>
+          </div>
+          {{#if tool.defaultSourceSummary}}
+            <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="clearDefaultSource">Clear Default</button>
+          {{/if}}
+        </div>
+
+        <div class="lhm-row lhm-wrap">
+          <strong>Source:</strong>
+          <label class="lhm-check-inline">
+            <input type="radio" name="impSourceMode" data-field="sourceMode" value="compendium" {{#if tool.isCompendiumSource}}checked{{/if}} />
+            Compendium NPCs ({{tool.compendiumCount}})
+          </label>
+          <label class="lhm-check-inline">
+            <input type="radio" name="impSourceMode" data-field="sourceMode" value="world" {{#unless tool.isCompendiumSource}}checked{{/unless}} />
+            World Actors ({{tool.worldCount}})
+          </label>
+        </div>
+
+        <div class="lhm-grid-3">
+          <input type="text" data-field="searchQuery" data-live-input="true" value="{{tool.searchQuery}}" placeholder="Filter source NPC..." />
+          <select data-field="levelFilter">
+            <option value="all">All Levels</option>
+            {{#each tool.levels}}
+              <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+          <select data-field="sortMode">
+            <option value="name-asc" {{#if (eq tool.sortMode "name-asc")}}selected{{/if}}>Name (A → Z)</option>
+            <option value="name-desc" {{#if (eq tool.sortMode "name-desc")}}selected{{/if}}>Name (Z → A)</option>
+            <option value="level-asc" {{#if (eq tool.sortMode "level-asc")}}selected{{/if}}>Level (Low → High)</option>
+            <option value="level-desc" {{#if (eq tool.sortMode "level-desc")}}selected{{/if}}>Level (High → Low)</option>
+          </select>
+        </div>
+
+        {{#if tool.defaultSourceSummary}}
+          <div class="lhm-summary-banner">
+            <img class="lhm-thumb" src="{{tool.defaultSourceSummary.img}}" alt="" />
+            <div class="lhm-flex-1">
+              <strong>{{tool.defaultSourceSummary.name}}</strong> (Lvl {{tool.defaultSourceSummary.level}} {{tool.defaultSourceSummary.type}})
+              <div class="lhm-muted">
+                HP {{tool.defaultSourceSummary.hp}} • AC {{tool.defaultSourceSummary.ac}} • Fort +{{tool.defaultSourceSummary.fort}} / Ref +{{tool.defaultSourceSummary.ref}} / Will +{{tool.defaultSourceSummary.will}} • {{tool.defaultSourceSummary.itemCount}} Items • {{tool.defaultSourceSummary.effectCount}} Effects
+              </div>
+            </div>
+          </div>
+        {{/if}}
+
+        {{#if tool.isLoadingSources}}
+          <div class="lhm-muted">Loading Compendium NPCs...</div>
+        {{else}}
+          <div class="lhm-scroll-list lhm-scroll-sm">
+            {{#each tool.displayPool}}
+              <button
+                type="button"
+                class="lhm-list-row {{#if selected}}selected{{/if}}"
+                data-action="toolAction"
+                data-sub-action="selectSource"
+                data-uuid="{{uuid}}"
+              >
+                <img class="lhm-thumb" src="{{img}}" loading="lazy" alt="" />
+                <span class="lhm-flex-1 lhm-text-left">
+                  <strong>{{name}}</strong>
+                  <span class="lhm-muted lhm-block">{{sourceLabel}}</span>
+                </span>
+                <span class="lhm-badge">Lvl {{level}}</span>
+              </button>
+            {{else}}
+              <div class="lhm-muted">No matching actors found.</div>
+            {{/each}}
+          </div>
+        {{/if}}
+      </div>
+    {{/if}}
   {{/if}}
 
   {{#if tool.isPreview}}
-    <div class="lhm-card lhm-row lhm-row-between">
-      <div>
+    <div class="lhm-card lhm-row lhm-row-between lhm-wrap">
+      <div class="lhm-row lhm-wrap">
         <strong>{{tool.includedCount}} / {{tool.totalCount}}</strong> images selected
         {{#if tool.duplicateCount}}
           <span class="lhm-badge lhm-badge-warn">{{tool.duplicateCount}} duplicate name(s)</span>
@@ -62,17 +142,110 @@
         {{#if tool.hasInvalid}}
           <span class="lhm-badge lhm-badge-danger">Blank name detected</span>
         {{/if}}
+        <label class="lhm-check-inline">
+          <input type="checkbox" data-field="mapStatsOnImport" {{#if tool.mapStatsOnImport}}checked{{/if}} />
+          Map PF2e Stats
+        </label>
+        {{#if tool.mapStatsOnImport}}
+          {{#if tool.defaultSourceSummary}}
+            <span class="lhm-badge lhm-badge-accent">Default: {{tool.defaultSourceSummary.name}} (Lvl {{tool.defaultSourceSummary.level}})</span>
+          {{else}}
+            <span class="lhm-badge">No Batch Default</span>
+          {{/if}}
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="openBatchPicker">
+            <i class="fa-solid fa-clone"></i> Change Default
+          </button>
+        {{/if}}
       </div>
       <div class="lhm-btn-group">
         <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectAll">All</button>
         <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectNone">None</button>
         <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="reapplyRules">Reset Names</button>
         <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
-        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applyImport" {{#if tool.isBusy}}disabled{{/if}}>
-          <i class="fa-solid fa-users"></i> Create {{tool.includedCount}} NPC(s)
-        </button>
+        {{#if tool.isBusy}}
+          <button type="button" class="lhm-btn-danger" data-action="toolAction" data-sub-action="cancelImport">Cancel</button>
+        {{else}}
+          <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applyImport">
+            <i class="fa-solid fa-users"></i> {{tool.applyButtonLabel}}
+          </button>
+        {{/if}}
       </div>
     </div>
+
+    {{#if tool.isPickerOpen}}
+      <div class="lhm-card lhm-picker-panel">
+        <div class="lhm-row lhm-row-between lhm-wrap">
+          <div>
+            {{#if tool.editingRow}}
+              <strong>Pick Stat Template for: {{tool.editingRow.name}}</strong>
+            {{else}}
+              <strong>Select Batch Default Stat Template</strong>
+            {{/if}}
+          </div>
+          <div class="lhm-btn-group">
+            {{#unless tool.editingRow}}
+              {{#if tool.defaultSourceSummary}}
+                <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="clearDefaultSource">Clear Default</button>
+              {{/if}}
+            {{/unless}}
+            <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="closePicker">Close</button>
+          </div>
+        </div>
+
+        <div class="lhm-row lhm-wrap">
+          <strong>Source:</strong>
+          <label class="lhm-check-inline">
+            <input type="radio" name="impPrevSourceMode" data-field="sourceMode" value="compendium" {{#if tool.isCompendiumSource}}checked{{/if}} />
+            Compendium NPCs ({{tool.compendiumCount}})
+          </label>
+          <label class="lhm-check-inline">
+            <input type="radio" name="impPrevSourceMode" data-field="sourceMode" value="world" {{#unless tool.isCompendiumSource}}checked{{/unless}} />
+            World Actors ({{tool.worldCount}})
+          </label>
+        </div>
+
+        <div class="lhm-grid-3">
+          <input type="text" data-field="searchQuery" data-live-input="true" value="{{tool.searchQuery}}" placeholder="Filter source NPC..." />
+          <select data-field="levelFilter">
+            <option value="all">All Levels</option>
+            {{#each tool.levels}}
+              <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+          <select data-field="sortMode">
+            <option value="name-asc" {{#if (eq tool.sortMode "name-asc")}}selected{{/if}}>Name (A → Z)</option>
+            <option value="name-desc" {{#if (eq tool.sortMode "name-desc")}}selected{{/if}}>Name (Z → A)</option>
+            <option value="level-asc" {{#if (eq tool.sortMode "level-asc")}}selected{{/if}}>Level (Low → High)</option>
+            <option value="level-desc" {{#if (eq tool.sortMode "level-desc")}}selected{{/if}}>Level (High → Low)</option>
+          </select>
+        </div>
+
+        {{#if tool.isLoadingSources}}
+          <div class="lhm-muted">Loading Compendium NPCs...</div>
+        {{else}}
+          <div class="lhm-scroll-list lhm-scroll-sm">
+            {{#each tool.displayPool}}
+              <button
+                type="button"
+                class="lhm-list-row {{#if selected}}selected{{/if}}"
+                data-action="toolAction"
+                data-sub-action="selectSource"
+                data-uuid="{{uuid}}"
+              >
+                <img class="lhm-thumb" src="{{img}}" loading="lazy" alt="" />
+                <span class="lhm-flex-1 lhm-text-left">
+                  <strong>{{name}}</strong>
+                  <span class="lhm-muted lhm-block">{{sourceLabel}}</span>
+                </span>
+                <span class="lhm-badge">Lvl {{level}}</span>
+              </button>
+            {{else}}
+              <div class="lhm-muted">No matching actors found.</div>
+            {{/each}}
+          </div>
+        {{/if}}
+      </div>
+    {{/if}}
 
     {{#if tool.placeTokens}}
       <div class="lhm-card lhm-row">
@@ -90,7 +263,7 @@
 
     <div class="lhm-thumb-grid">
       {{#each tool.rows}}
-        <div class="lhm-thumb-card {{#unless included}}is-excluded{{/unless}}">
+        <div class="lhm-thumb-card {{#unless included}}is-excluded{{/unless}} {{#if isEditingStat}}is-editing{{/if}}">
           <div class="lhm-thumb-card-top">
             <input type="checkbox" data-field="rowIncluded" data-index="{{index}}" {{#if included}}checked{{/if}} />
             <span class="lhm-muted lhm-truncate" title="{{filename}}">{{filename}}</span>
@@ -102,6 +275,22 @@
             {{#if existsInFolder}}<span class="lhm-badge lhm-badge-warn">Exists in folder</span>{{/if}}
             {{#if invalidName}}<span class="lhm-badge lhm-badge-danger">Required</span>{{/if}}
           </div>
+          {{#if ../tool.mapStatsOnImport}}
+            <div class="lhm-thumb-stat-bar">
+              <span
+                class="lhm-badge lhm-truncate {{#if statSource.isMapped}}lhm-badge-accent{{/if}}"
+                title="{{statSource.label}}"
+              >{{statSource.label}}</span>
+              <div class="lhm-btn-group">
+                <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="openRowPicker" data-index="{{index}}">Pick</button>
+                {{#if isStatDefault}}
+                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="setRowStatBlank" data-index="{{index}}">Blank</button>
+                {{else}}
+                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="resetRowStatDefault" data-index="{{index}}">Default</button>
+                {{/if}}
+              </div>
+            </div>
+          {{/if}}
         </div>
       {{/each}}
     </div>
@@ -109,9 +298,16 @@
 
   {{#if tool.isDone}}
     <div class="lhm-card">
-      <div class="lhm-row lhm-row-between">
+      <div class="lhm-row lhm-row-between lhm-wrap">
         <h3>Import Complete</h3>
-        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetImporter">Import Another Folder</button>
+        <div class="lhm-btn-group">
+          {{#if tool.lastCreatedFolderId}}
+            <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="handoffToStatMapper">
+              <i class="fa-solid fa-clone"></i> Continue in Stat Mapper →
+            </button>
+          {{/if}}
+          <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetImporter">Import Another Folder</button>
+        </div>
       </div>
       <ul class="lhm-outcome-list">
         {{#each tool.outcomes}}

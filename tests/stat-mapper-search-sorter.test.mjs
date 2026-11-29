@@ -9,6 +9,8 @@ import {
 import { buildFolderOptions, collectFolderIds } from "../scripts/models/folder-utils.mjs";
 import { buildRootSorterPreview } from "../scripts/models/root-sorter-model.mjs";
 import {
+  buildStatMappedActorUpdateData,
+  filterAndSortSourcePool,
   planFolderStatMapTargets,
   planTokenStatMapTargets,
   sortItemsParentFirst
@@ -51,6 +53,56 @@ test("stat mapper sorts parent items first, deduplicates base actors, and blocks
   );
   assert.equal(folderRows[0].disabled, true);
   assert.equal(folderRows[1].included, true);
+});
+
+test("stat mapper filters/sorts source pool and builds prototype-preserving update payload", () => {
+  const pool = [
+    { uuid: "u1", name: "Zombie", level: 1 },
+    { uuid: "u2", name: "Bandit", level: 2 },
+    { uuid: "u3", name: "Guard", level: 1 }
+  ];
+  const filtered = filterAndSortSourcePool(pool, {
+    searchQuery: "g",
+    levelFilter: "1",
+    sortMode: "name-asc",
+    selectedUuid: "u3"
+  });
+  assert.equal(filtered.filteredCount, 1);
+  assert.equal(filtered.displayPool[0].uuid, "u3");
+  assert.equal(filtered.displayPool[0].selected, true);
+  assert.deepEqual(filtered.levels.map((l) => l.value), ["1", "2"]);
+
+  const sourceObj = {
+    name: "Guard",
+    type: "npc",
+    img: "guard.webp",
+    system: { details: { level: { value: 1 } } },
+    prototypeToken: {
+      name: "Guard",
+      width: 2,
+      height: 2,
+      texture: { src: "guard-token.webp", scaleX: 1 },
+      actorLink: false
+    }
+  };
+  const payload = buildStatMappedActorUpdateData(
+    sourceObj,
+    {
+      isToken: false,
+      name: "Captain Aria",
+      img: "aria.webp",
+      prototypeTokenName: "Captain Aria",
+      prototypeTokenTexture: { src: "aria.webp" },
+      actorLink: true
+    },
+    { keepName: true, keepArt: true }
+  );
+  assert.equal(payload.name, "Captain Aria");
+  assert.equal(payload.img, "aria.webp");
+  assert.equal(payload.prototypeToken.name, "Captain Aria");
+  assert.equal(payload.prototypeToken.texture.src, "aria.webp");
+  assert.equal(payload.prototypeToken.width, 2);
+  assert.equal(payload.prototypeToken.actorLink, true);
 });
 
 test("actor search and root sorter pure models", () => {

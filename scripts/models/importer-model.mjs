@@ -71,6 +71,10 @@ export function buildImporterPreview(imagePaths, rules = {}, existingActorNames 
       name,
       included: prev ? prev.included : true,
       customEdited: Boolean(prev?.customEdited),
+      statOverrideMode: prev?.statOverrideMode ?? "default",
+      customSourceUuid: prev?.customSourceUuid ?? "",
+      customSourceName: prev?.customSourceName ?? "",
+      customSourceLevel: prev?.customSourceLevel ?? null,
       duplicateInBatch: false,
       existsInFolder: false
     };
@@ -132,4 +136,73 @@ export function computeImporterPlacement(count, sceneRect, gridSize = 100) {
   }));
 
   return { positions, cols, rows, svgPoints };
+}
+
+/**
+ * Resolve the effective stat-mapping source for an importer preview row.
+ */
+export function resolveRowStatSource(row, { mapStatsEnabled = false, defaultSource = null } = {}) {
+  if (!mapStatsEnabled) {
+    return { mode: "disabled", uuid: null, name: null, level: null, label: "", isMapped: false };
+  }
+
+  const override = row?.statOverrideMode ?? "default";
+  if (override === "none") {
+    return { mode: "none", uuid: null, name: null, level: null, label: "Blank NPC", isMapped: false };
+  }
+
+  if (override === "custom" && row?.customSourceUuid) {
+    const lvl = Number.isFinite(Number(row.customSourceLevel)) ? Number(row.customSourceLevel) : null;
+    const lvlText = lvl !== null ? ` (Lvl ${lvl})` : "";
+    return {
+      mode: "custom",
+      uuid: row.customSourceUuid,
+      name: row.customSourceName || "Custom NPC",
+      level: lvl,
+      label: `Custom: ${row.customSourceName || "Custom NPC"}${lvlText}`,
+      isMapped: true
+    };
+  }
+
+  if (defaultSource?.uuid) {
+    const lvl = Number.isFinite(Number(defaultSource.level)) ? Number(defaultSource.level) : null;
+    const lvlText = lvl !== null ? ` (Lvl ${lvl})` : "";
+    return {
+      mode: "default",
+      uuid: defaultSource.uuid,
+      name: defaultSource.name || "Default NPC",
+      level: lvl,
+      label: `Default: ${defaultSource.name || "Default NPC"}${lvlText}`,
+      isMapped: true
+    };
+  }
+
+  return { mode: "unassigned", uuid: null, name: null, level: null, label: "Blank NPC (no default)", isMapped: false };
+}
+
+/**
+ * Summarize how many included rows will be stat-mapped vs left blank.
+ */
+export function summarizeImporterStatPlan(rows, { mapStatsEnabled = false, defaultSource = null } = {}) {
+  let mappedCount = 0;
+  let blankCount = 0;
+  let customCount = 0;
+
+  for (const row of rows ?? []) {
+    if (!row.included) continue;
+    const resolved = resolveRowStatSource(row, { mapStatsEnabled, defaultSource });
+    if (resolved.isMapped) {
+      mappedCount += 1;
+      if (resolved.mode === "custom") customCount += 1;
+    } else {
+      blankCount += 1;
+    }
+  }
+
+  return {
+    mappedCount,
+    blankCount,
+    customCount,
+    hasAnyMapped: mappedCount > 0
+  };
 }

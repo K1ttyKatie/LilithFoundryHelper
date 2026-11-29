@@ -169,3 +169,84 @@ export function buildSourceStatSummary(sourceActor) {
     effectCount: Array.isArray(sourceActor.effects) ? sourceActor.effects.length : (sourceActor.effects?.size ?? 0)
   };
 }
+
+/**
+ * Filter and sort a Compendium NPC or World Actor source pool for picker UIs.
+ */
+export function filterAndSortSourcePool(
+  pool,
+  { searchQuery = "", levelFilter = "all", sortMode = "name-asc", selectedUuid = "", limit = 120 } = {}
+) {
+  const safePool = Array.isArray(pool) ? pool : [];
+  const uniqueLevels = [...new Set(safePool.map((e) => e.level))].sort((a, b) => a - b);
+  const q = String(searchQuery ?? "").trim().toLowerCase();
+
+  const filtered = safePool.filter((e) => {
+    if (q && !String(e.name ?? "").toLowerCase().includes(q)) return false;
+    if (levelFilter !== "all" && e.level !== Number(levelFilter)) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (sortMode === "name-desc") return b.name.localeCompare(a.name);
+    if (sortMode === "level-asc") return a.level - b.level || a.name.localeCompare(b.name);
+    if (sortMode === "level-desc") return b.level - a.level || a.name.localeCompare(b.name);
+    return a.name.localeCompare(b.name);
+  });
+
+  const displayPool = filtered.slice(0, limit).map((e) => ({
+    ...e,
+    selected: Boolean(selectedUuid) && e.uuid === selectedUuid
+  }));
+
+  const levels = uniqueLevels.map((l) => ({
+    value: String(l),
+    label: `Level ${l}`,
+    selected: String(l) === String(levelFilter)
+  }));
+
+  return {
+    displayPool,
+    filteredCount: filtered.length,
+    levels
+  };
+}
+
+/**
+ * Construct the pure Actor update payload for stat-mapping a source actor onto a target actor.
+ */
+export function buildStatMappedActorUpdateData(
+  sourceObj,
+  targetMeta,
+  { keepName = true, keepArt = true, clone = (v) => structuredClone(v) } = {}
+) {
+  const preservedName = keepName ? (targetMeta.tokenName ?? targetMeta.name) : sourceObj.name;
+  const preservedImg = keepArt ? targetMeta.img : sourceObj.img;
+  const preservedTokenName = keepName
+    ? (targetMeta.tokenName ?? targetMeta.prototypeTokenName ?? targetMeta.name)
+    : (sourceObj.prototypeToken?.name || sourceObj.name);
+  const preservedTokenTexture = keepArt
+    ? clone(targetMeta.tokenTexture ?? targetMeta.prototypeTokenTexture ?? null)
+    : clone(sourceObj.prototypeToken?.texture ?? null);
+
+  const updateData = {
+    type: sourceObj.type,
+    name: preservedName,
+    img: preservedImg,
+    system: clone(sourceObj.system)
+  };
+
+  if (!targetMeta.isToken && sourceObj.prototypeToken) {
+    const clonedProto = clone(sourceObj.prototypeToken);
+    clonedProto.name = preservedTokenName;
+    if (preservedTokenTexture) {
+      clonedProto.texture = { ...(clonedProto.texture ?? {}), ...preservedTokenTexture };
+    }
+    if (typeof targetMeta.actorLink === "boolean") {
+      clonedProto.actorLink = targetMeta.actorLink;
+    }
+    updateData.prototypeToken = clonedProto;
+  }
+
+  return updateData;
+}

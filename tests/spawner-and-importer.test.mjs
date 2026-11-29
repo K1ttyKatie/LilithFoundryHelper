@@ -10,7 +10,9 @@ import {
   computeImporterPlacement,
   deriveActorNameFromPath,
   filterImageFiles,
-  normalizeFoundryDataPath
+  normalizeFoundryDataPath,
+  resolveRowStatSource,
+  summarizeImporterStatPlan
 } from "../scripts/models/importer-model.mjs";
 
 const POOL = [
@@ -56,4 +58,56 @@ test("importer normalizes paths, filters images, cleans names, detects duplicate
   const placement = computeImporterPlacement(4, { x: 0, y: 0, width: 1000, height: 1000 }, 100);
   assert.equal(placement.positions.length, 4);
   assert.equal(placement.svgPoints.length, 4);
+});
+
+test("importer stat-mapping resolves batch default, per-row overrides, blank mode, and preserves overrides on rebuild", () => {
+  const defaultSource = { uuid: "Compendium.pf2e.npc.Actor.guard", name: "Guard", level: 1 };
+  const initial = buildImporterPreview(["tokens/a.webp", "tokens/b.webp", "tokens/c.webp"], {}, new Set());
+
+  // Customize row 1 with custom template and row 2 as blank
+  initial[1].statOverrideMode = "custom";
+  initial[1].customSourceUuid = "Compendium.pf2e.npc.Actor.mage";
+  initial[1].customSourceName = "Apprentice Mage";
+  initial[1].customSourceLevel = 3;
+  initial[2].statOverrideMode = "none";
+
+  // Re-applying naming rules preserves per-row stat assignments
+  const rebuilt = buildImporterPreview(
+    ["tokens/a.webp", "tokens/b.webp", "tokens/c.webp"],
+    { titleCase: true },
+    new Set(),
+    initial
+  );
+  assert.equal(rebuilt[1].statOverrideMode, "custom");
+  assert.equal(rebuilt[1].customSourceUuid, "Compendium.pf2e.npc.Actor.mage");
+  assert.equal(rebuilt[2].statOverrideMode, "none");
+
+  // Disabled mode resolves to no mapping
+  assert.equal(resolveRowStatSource(rebuilt[0], { mapStatsEnabled: false, defaultSource }).isMapped, false);
+
+  // Enabled mode resolves default, custom, and blank accurately
+  const r0 = resolveRowStatSource(rebuilt[0], { mapStatsEnabled: true, defaultSource });
+  assert.equal(r0.mode, "default");
+  assert.equal(r0.uuid, defaultSource.uuid);
+  assert.equal(r0.isMapped, true);
+
+  const r1 = resolveRowStatSource(rebuilt[1], { mapStatsEnabled: true, defaultSource });
+  assert.equal(r1.mode, "custom");
+  assert.equal(r1.uuid, "Compendium.pf2e.npc.Actor.mage");
+  assert.equal(r1.isMapped, true);
+
+  const r2 = resolveRowStatSource(rebuilt[2], { mapStatsEnabled: true, defaultSource });
+  assert.equal(r2.mode, "none");
+  assert.equal(r2.isMapped, false);
+
+  // Unassigned when no batch default is picked
+  const r0NoDefault = resolveRowStatSource(rebuilt[0], { mapStatsEnabled: true, defaultSource: null });
+  assert.equal(r0NoDefault.mode, "unassigned");
+  assert.equal(r0NoDefault.isMapped, false);
+
+  const plan = summarizeImporterStatPlan(rebuilt, { mapStatsEnabled: true, defaultSource });
+  assert.equal(plan.mappedCount, 2);
+  assert.equal(plan.customCount, 1);
+  assert.equal(plan.blankCount, 1);
+  assert.equal(plan.hasAnyMapped, true);
 });

@@ -7,12 +7,17 @@ import { compendiumCache } from "../../core/compendium-cache.mjs";
 import { OUTCOME_STATUS } from "../../core/constants.mjs";
 import { logger, makeRunId } from "../../core/logger.mjs";
 import { sessionRollback } from "../../core/rollback.mjs";
+import {
+  applySourceTemplateToActor,
+  getWorldActorSourceEntries,
+  prepareSourceTemplate
+} from "../../core/stat-map-executor.mjs";
 import { buildFolderOptions, collectFolderIds } from "../../models/folder-utils.mjs";
 import {
   buildSourceStatSummary,
+  filterAndSortSourcePool,
   planFolderStatMapTargets,
-  planTokenStatMapTargets,
-  sortItemsParentFirst
+  planTokenStatMapTargets
 } from "../../models/stat-mapper-model.mjs";
 
 export class StatMapperController {
@@ -49,46 +54,33 @@ export class StatMapperController {
     }
   }
 
-  _getWorldActors() {
-    return game.actors
-      .map((a) => ({
-        uuid: a.uuid,
-        id: a.id,
-        name: a.name,
-        img: a.img || "icons/svg/mystery-man.svg",
-        level: Number(a.system?.details?.level?.value ?? 0),
-        type: a.type,
-        sourceLabel: a.folder ? `World / ${a.folder.name}` : "World (Root)"
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+  /**
+   * Pre-configure Stat Mapper to target a specific Actor folder (used by post-import handoff).
+   */
+  configureForFolder(folderId, { includeSubfolders = false, statusMessage = "" } = {}) {
+    this.stage = "configure";
+    this.targetMode = "folder";
+    this.folderId = folderId || "";
+    this.includeSubfolders = Boolean(includeSubfolders);
+    this.targetRows = [];
+    this.outcomes = [];
+    this.statusMessage = statusMessage || "";
   }
 
   getContext() {
     const folders = buildFolderOptions(game.folders.filter((f) => f.type === "Actor"));
     if (!this.folderId && folders.length) this.folderId = folders[0].id;
     const controlled = canvas.tokens?.controlled ?? [];
-    const worldActors = this._getWorldActors();
+    const worldActors = getWorldActorSourceEntries();
     const pool = this.sourceMode === "world" ? worldActors : this.compendiumEntries;
 
-    const uniqueLevels = [...new Set(pool.map((e) => e.level))].sort((a, b) => a - b);
-    const q = this.searchQuery.trim().toLowerCase();
-    const filtered = pool.filter((e) => {
-      if (q && !e.name.toLowerCase().includes(q)) return false;
-      if (this.levelFilter !== "all" && e.level !== Number(this.levelFilter)) return false;
-      return true;
+    const { displayPool, filteredCount, levels } = filterAndSortSourcePool(pool, {
+      searchQuery: this.searchQuery,
+      levelFilter: this.levelFilter,
+      sortMode: this.sortMode,
+      selectedUuid: this.selectedSourceUuid,
+      limit: 120
     });
-
-    filtered.sort((a, b) => {
-      if (this.sortMode === "name-desc") return b.name.localeCompare(a.name);
-      if (this.sortMode === "level-asc") return a.level - b.level || a.name.localeCompare(b.name);
-      if (this.sortMode === "level-desc") return b.level - a.level || a.name.localeCompare(b.name);
-      return a.name.localeCompare(b.name);
-    });
-
-    const displayPool = filtered.slice(0, 120).map((e) => ({
-      ...e,
-      selected: e.uuid === this.selectedSourceUuid
-    }));
 
     return {
       stage: this.stage,
@@ -110,10 +102,10 @@ export class StatMapperController {
       worldCount: worldActors.length,
       searchQuery: this.searchQuery,
       levelFilter: this.levelFilter,
-      levels: uniqueLevels.map((l) => ({ value: String(l), label: `Level ${l}`, selected: String(l) === String(this.levelFilter) })),
+      levels,
       sortMode: this.sortMode,
       displayPool,
-      filteredCount: filtered.length,
+      filteredCount,
       selectedSourceUuid: this.selectedSourceUuid,
       sourceSummary: this.sourceSummary,
       targetRows: this.targetRows,
@@ -262,9 +254,8 @@ export class StatMapperController {
       return;
     }
 
-    const sourceObj = sourceActor.toObject();
-    const sortedSourceItems = sortItemsParentFirst(foundry.utils.deepClone(sourceObj.items ?? []));
-    const sourceEffects = foundry.utils.deepClone(sourceObj.effects ?? []);
+    const template = prepareSourceTemplate(sourceActor);
+    const { sourceObj } = template;
     const scene = getReadyScene();
 
     this.isBusy = true;
@@ -280,44 +271,11 @@ export class StatMapperController {
         snapshot: targetActor.toObject(),
         label: `Restore "${targetActor.name}"`
       });
-
-      const preservedName = this.keepName ? (tokenDoc?.name ?? targetActor.name) : sourceObj.name;
-      const preservedImg = this.keepArt ? targetActor.img : sourceObj.img;
-      const preservedTokenName = this.keepName
-        ? (tokenDoc?.name ?? targetActor.prototypeToken?.name ?? targetActor.name)
-        : (sourceObj.prototypeToken?.name || sourceObj.name);
-      const preservedTokenTexture = this.keepArt
-        ? foundry.utils.deepClone(tokenDoc?.texture ?? targetActor.prototypeToken?.texture)
-        : foundry.utils.deepClone(sourceObj.prototypeToken?.texture);
-
-      const existingItemIds = targetActor.items.map((i) => i.id);
-      if (existingItemIds.length) await targetActor.deleteEmbeddedDocuments("Item", existingItemIds);
-      const existingEffectIds = targetActor.effects.map((e) => e.id);
-      if (existingEffectIds.length) await targetActor.deleteEmbeddedDocuments("ActiveEffect", existingEffectIds);
-
-      const updateData = {
-        type: sourceObj.type,
-        name: preservedName,
-        img: preservedImg,
-        system: foundry.utils.deepClone(sourceObj.system)
-      };
-
-      if (!targetActor.isToken) {
-        const clonedProto = foundry.utils.deepClone(sourceObj.prototypeToken);
-        clonedProto.name = preservedTokenName;
-        if (preservedTokenTexture) clonedProto.texture = preservedTokenTexture;
-        clonedProto.actorLink = targetActor.prototypeToken.actorLink;
-        updateData.prototypeToken = clonedProto;
-      }
-
-      await targetActor.update(updateData, { diff: false, recursive: false });
-
-      if (sortedSourceItems.length) {
-        await targetActor.createEmbeddedDocuments("Item", foundry.utils.deepClone(sortedSourceItems), { keepId: true });
-      }
-      if (sourceEffects.length) {
-        await targetActor.createEmbeddedDocuments("ActiveEffect", foundry.utils.deepClone(sourceEffects), { keepId: true });
-      }
+      await applySourceTemplateToActor(targetActor, template, {
+        keepName: this.keepName,
+        keepArt: this.keepArt,
+        tokenDoc
+      });
     };
 
     const results = await runBatch(
