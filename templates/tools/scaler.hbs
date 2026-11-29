@@ -1,0 +1,127 @@
+<div class="lhm-tool-stack">
+  {{#if tool.isConfigure}}
+    <div class="lhm-card">
+      <div class="lhm-grid-2">
+        <label class="lhm-field">
+          <span>Target Actor Folder</span>
+          <select data-field="folderId">
+            {{#each tool.folders}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{pathLabel}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Scaling Mode</span>
+          <select data-field="mode">
+            <option value="delta" {{#if tool.isDelta}}selected{{/if}}>Relative Delta (e.g. -1 to +3)</option>
+            <option value="absolute" {{#unless tool.isDelta}}selected{{/unless}}>Target Level Range (e.g. Level 3 to 6)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="lhm-grid-2">
+        <label class="lhm-field"><span>Minimum Value</span><input type="number" data-field="minVal" value="{{tool.minVal}}" /></label>
+        <label class="lhm-field"><span>Maximum Value</span><input type="number" data-field="maxVal" value="{{tool.maxVal}}" /></label>
+      </div>
+
+      <div class="lhm-row lhm-wrap">
+        <label class="lhm-check-inline"><input type="checkbox" data-field="includeSubfolders" {{#if tool.includeSubfolders}}checked{{/if}} /> Include Subfolders</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="stripAdjustment" {{#if tool.stripAdjustment}}checked{{/if}} /> Strip Elite/Weak before scaling</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="syncSceneTokens" {{#if tool.syncSceneTokens}}checked{{/if}} /> Sync unlinked Scene Tokens</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="whisperSummary" {{#if tool.whisperSummary}}checked{{/if}} /> Whisper GM Summary to Chat</label>
+      </div>
+
+      <div class="lhm-actions-end">
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="generatePreview">
+          <i class="fa-solid fa-dice-d20"></i> Roll &amp; Preview Scaling
+        </button>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isPreview}}
+    <div class="lhm-card lhm-row lhm-row-between">
+      <div>
+        <strong>{{tool.includedCount}}</strong> NPC(s) will change • <strong>{{tool.lockedCount}}</strong> locked
+      </div>
+      <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="rerollAll">
+          <i class="fa-solid fa-shuffle"></i> Re-roll Unlocked
+        </button>
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
+        {{#if tool.isBusy}}
+          <button type="button" class="lhm-btn-danger" data-action="toolAction" data-sub-action="cancelBatch">Cancel</button>
+        {{else}}
+          <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applyScale">
+            <i class="fa-solid fa-check"></i> Apply Scaling ({{tool.includedCount}})
+          </button>
+        {{/if}}
+      </div>
+    </div>
+
+    <div class="lhm-table-wrap">
+      <table class="lhm-table">
+        <thead>
+          <tr>
+            <th style="width:30px;"></th>
+            <th>NPC</th>
+            <th style="width:70px;">Old Lvl</th>
+            <th style="width:92px;">New Lvl</th>
+            <th>HP</th>
+            <th>AC</th>
+            <th>Atk / DC</th>
+            <th style="width:105px;">Controls</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each tool.rows}}
+            <tr class="{{#unless included}}is-excluded{{/unless}}">
+              <td><input type="checkbox" data-field="rowIncluded" data-actor-id="{{actorId}}" {{#if included}}checked{{/if}} /></td>
+              <td>
+                <div class="lhm-entity-cell">
+                  <img class="lhm-thumb" src="{{img}}" alt="" />
+                  <div>
+                    <div class="lhm-entity-name">{{name}}</div>
+                    {{#if adjustment}}<span class="lhm-badge lhm-badge-warn">{{adjustment}}</span>{{/if}}
+                    {{#if unlinkedTokenCount}}<span class="lhm-muted">{{unlinkedTokenCount}} unlinked token(s)</span>{{/if}}
+                  </div>
+                </div>
+              </td>
+              <td>{{oldLvl}}</td>
+              <td>
+                <input type="number" class="lhm-input-sm" min="-1" max="24" data-field="rowTargetLevel" data-actor-id="{{actorId}}" value="{{newLvl}}" />
+              </td>
+              <td>{{oldMaxHp}} → <strong>{{newMaxHp}}</strong></td>
+              <td>{{oldAc}} → <strong>{{newAc}}</strong></td>
+              <td class="lhm-muted">Atk {{atkDelta}} / DC {{dcDelta}}</td>
+              <td>
+                <div class="lhm-btn-group">
+                  <button type="button" class="lhm-btn-xs {{#if locked}}lhm-btn-accent{{/if}}" data-action="toolAction" data-sub-action="toggleLock" data-actor-id="{{actorId}}" title="Lock/Unlock level">
+                    <i class="fa-solid {{#if locked}}fa-lock{{else}}fa-lock-open{{/if}}"></i>
+                  </button>
+                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="rerollSingle" data-actor-id="{{actorId}}" title="Re-roll this NPC">
+                    <i class="fa-solid fa-dice"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{/if}}
+
+  {{#if tool.isDone}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between">
+        <h3>Scaling Complete</h3>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetScaler">Scale Another Folder</button>
+      </div>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

@@ -1,0 +1,13 @@
+<footer class="lhm-footer">
+  <div class="lhm-footer-meta">
+    <span class="lhm-pill {{#if hasScene}}lhm-pill-ok{{else}}lhm-pill-warn{{/if}}">
+      <i class="fa-solid fa-map"></i> {{sceneName}}
+    </span>
+    <span class="lhm-pill">
+      <i class="fa-solid fa-crosshairs"></i> {{controlledCount}} {{localize "lilith-helper-module.Footer.SelectedTokens"}}
+    </span>
+  </div>
+  <div class="lhm-footer-status" role="status" aria-live="polite" data-lhm-live-status>
+    {{tool.statusMessage}}
+  </div>
+</footer>

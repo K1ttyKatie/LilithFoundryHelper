@@ -1,0 +1,115 @@
+{
+  "lilith-helper-module": {
+    "App": {
+      "Title": "Lilith Helper Workbench",
+      "ShortTitle": "Lilith Helper"
+    },
+    "Common": {
+      "Refresh": "Refresh"
+    },
+    "Footer": {
+      "NoScene": "No Active Scene",
+      "SelectedTokens": "selected"
+    },
+    "Errors": {
+      "AccessDeniedTitle": "GM Access Required",
+      "GMOnly": "Only an authorized Gamemaster can use Lilith Helper Workbench."
+    },
+    "Nav": {
+      "AriaLabel": "Lilith Helper Tool Navigation",
+      "CategoryActors": "Actors & PF2e Prep",
+      "CategoryTokens": "Tokens & Scene Repair",
+      "CategoryWorld": "Shops & World Org",
+      "CategorySystem": "Recovery & Presets",
+      "History": "Session Rollback",
+      "Presets": "Custom Presets"
+    },
+    "Tools": {
+      "ActorSearch": {
+        "Title": "Actor Search & Import",
+        "ShortDesc": "Fast index and cancellable deep search across Actor compendiums with batch import."
+      },
+      "Importer": {
+        "Title": "Mass Image-to-NPC",
+        "ShortDesc": "Scan a Foundry image folder, preview & edit NPC names, and optionally place tokens."
+      },
+      "StatMapper": {
+        "Title": "PF2e Stat Mapper",
+        "ShortDesc": "Map stats, items, and effects from Compendium or World actors onto tokens or folders."
+      },
+      "Scaler": {
+        "Title": "NPC Level Scaler",
+        "ShortDesc": "Scale PF2e NPCs using GM Core tables with re-roll, lock/pin, and manual level overrides."
+      },
+      "FeatureBrowser": {
+        "Title": "NPC Feature Browser",
+        "ShortDesc": "Browse PF2e feats & actions, auto-scale Class DCs, convert to NPC actions, and batch add."
+      },
+      "Spawner": {
+        "Title": "Random Token Spawner",
+        "ShortDesc": "Roll random actors from folders with 2D layout preview, lock/pin, and slot swapping."
+      },
+      "Rescue": {
+        "Title": "Broken Token Rescue",
+        "ShortDesc": "Diagnose and repair broken token links with automatic matching or manual actor overrides."
+      },
+      "NameCleaner": {
+        "Title": "Name Cleaner",
+        "ShortDesc": "Clean %20, _token, underscores, and custom regex across Actors, Tokens, and Journals."
+      },
+      "Shop": {
+        "Title": "Dynamic Shop Generator",
+        "ShortDesc": "Generate PF2e merchant inventories with lock/pin, re-roll, inline price/qty edits, and safe Merchant conversion."
+      },
+      "RootSorter": {
+        "Title": "Loose Root Sorter",
+        "ShortDesc": "Preview and move unfoldered root Actors, Items, Scenes, Journals, or Macros into a folder."
+      },
+      "History": {
+        "ShortDesc": "Review recent runs from this session, export JSON backup snapshots, or undo changes in 1 click."
+      },
+      "Presets": {
+        "ShortDesc": "Manage persistent custom Shop Specializations and Name Cleaner rule presets."
+      }
+    },
+    "Settings": {
+      "MenuName": "Lilith Helper Workbench",
+      "MenuLabel": "Open Workbench",
+      "MenuHint": "Open the all-in-one GM Workbench for PF2e actors, tokens, shops, and world organization.",
+      "AllowAssistantGM": {
+        "Name": "Allow Assistant GMs",
+        "Hint": "Permit users with the Assistant GM role to open and run Lilith Helper Workbench tools."
+      },
+      "BatchLimit": {
+        "Name": "Maximum Batch Size",
+        "Hint": "Safety cap on the maximum number of documents mutated in a single run (10–500)."
+      },
+      "DefaultSearchFolder": {
+        "Name": "Default Actor Search Import Folder",
+        "Hint": "Default folder name used when importing actors from Compendium Actor Search."
+      },
+      "DefaultRescueFolder": {
+        "Name": "Default Broken Token Restore Folder",
+        "Hint": "Default folder name used when Broken Token Rescue imports missing actors from compendiums."
+      },
+      "DefaultSortFolder": {
+        "Name": "Default Loose Root Sorter Folder",
+        "Hint": "Default folder name pre-filled in Loose Root Sorter."
+      },
+      "WhisperScalerSummary": {
+        "Name": "Whisper Level Scaler Summary",
+        "Hint": "Automatically whisper a GM summary table to chat after scaling NPCs."
+      },
+      "UIDensity": {
+        "Name": "Workbench UI Density",
+        "Hint": "Choose comfortable spacing or compact density for dense tables.",
+        "Comfortable": "Comfortable",
+        "Compact": "Compact"
+      }
+    },
+    "Keybinding": {
+      "OpenName": "Open Lilith Helper Workbench",
+      "OpenHint": "Opens or focuses the Lilith Helper Workbench window (GM only)."
+    }
+  }
+}

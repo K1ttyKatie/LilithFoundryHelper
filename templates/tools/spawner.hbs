@@ -1,0 +1,158 @@
+<div class="lhm-tool-stack">
+  {{#if tool.isConfigure}}
+    <div class="lhm-card">
+      <div class="lhm-grid-2">
+        <label class="lhm-field">
+          <span>Actor Folder</span>
+          <select data-field="folderId">
+            {{#each tool.folders}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{pathLabel}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Amount to Spawn</span>
+          <input type="number" data-field="amount" min="1" max="100" value="{{tool.amount}}" />
+        </label>
+      </div>
+
+      <div class="lhm-grid-3">
+        <label class="lhm-field">
+          <span>Anchor Point</span>
+          <select data-field="anchorMode">
+            <option value="scene-center" {{#if (eq tool.anchorMode "scene-center")}}selected{{/if}}>Scene Center</option>
+            <option value="viewport-center" {{#if (eq tool.anchorMode "viewport-center")}}selected{{/if}}>Viewport Center</option>
+            <option value="selected-token" {{#if (eq tool.anchorMode "selected-token")}}selected{{/if}}>Selected Token</option>
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Layout Pattern</span>
+          <select data-field="pattern">
+            <option value="grid" {{#if (eq tool.pattern "grid")}}selected{{/if}}>Centered Grid</option>
+            <option value="row" {{#if (eq tool.pattern "row")}}selected{{/if}}>Single Row</option>
+            <option value="scatter" {{#if (eq tool.pattern "scatter")}}selected{{/if}}>Random Scatter</option>
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Grid Spacing (x)</span>
+          <input type="number" step="0.5" min="0.5" max="5" data-field="spacingMultiplier" value="{{tool.spacingMultiplier}}" />
+        </label>
+      </div>
+
+      <div class="lhm-row lhm-wrap">
+        <label class="lhm-check-inline"><input type="checkbox" data-field="includeSubfolders" {{#if tool.includeSubfolders}}checked{{/if}} /> Include Subfolders</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="allowDuplicates" {{#if tool.allowDuplicates}}checked{{/if}} /> Allow Duplicate Actors</label>
+      </div>
+
+      <div class="lhm-actions-end">
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="generatePreview" {{#unless tool.hasScene}}disabled{{/unless}}>
+          <i class="fa-solid fa-dice"></i> Roll &amp; Preview Placement
+        </button>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isPreview}}
+    <div class="lhm-card lhm-row lhm-row-between lhm-wrap">
+      <div>
+        <strong>{{tool.slots.length}}</strong> token(s) staged
+        {{#if tool.warning}}<span class="lhm-badge lhm-badge-warn">{{tool.warning}}</span>{{/if}}
+      </div>
+      <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="rerollUnlocked">
+          <i class="fa-solid fa-shuffle"></i> Re-roll Unlocked
+        </button>
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applySpawn" {{#if tool.isBusy}}disabled{{/if}}>
+          <i class="fa-solid fa-location-dot"></i> Spawn {{tool.slots.length}} Token(s)
+        </button>
+      </div>
+    </div>
+
+    <div class="lhm-card lhm-row lhm-wrap">
+      <svg class="lhm-minimap" viewBox="{{tool.layout.viewBox}}" width="240" height="140" aria-label="2D Spawn Layout Preview">
+        <rect x="2" y="2" width="236" height="136" rx="6" class="lhm-svg-bg" />
+        {{#each tool.layout.svgTokens}}
+          <g>
+            <circle cx="{{cx}}" cy="{{cy}}" r="9" class="lhm-svg-dot {{#if locked}}is-locked{{/if}}" />
+            <text x="{{cx}}" y="{{cy}}" text-anchor="middle" dominant-baseline="central" class="lhm-svg-label">{{label}}</text>
+          </g>
+        {{/each}}
+      </svg>
+      <div class="lhm-grid-3 lhm-flex-1">
+        <label class="lhm-field">
+          <span>Anchor</span>
+          <select data-field="anchorMode">
+            <option value="scene-center" {{#if (eq tool.anchorMode "scene-center")}}selected{{/if}}>Scene Center</option>
+            <option value="viewport-center" {{#if (eq tool.anchorMode "viewport-center")}}selected{{/if}}>Viewport Center</option>
+            <option value="selected-token" {{#if (eq tool.anchorMode "selected-token")}}selected{{/if}}>Selected Token</option>
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Pattern</span>
+          <select data-field="pattern">
+            <option value="grid" {{#if (eq tool.pattern "grid")}}selected{{/if}}>Centered Grid</option>
+            <option value="row" {{#if (eq tool.pattern "row")}}selected{{/if}}>Single Row</option>
+            <option value="scatter" {{#if (eq tool.pattern "scatter")}}selected{{/if}}>Random Scatter</option>
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Spacing</span>
+          <input type="number" step="0.5" min="0.5" max="5" data-field="spacingMultiplier" value="{{tool.spacingMultiplier}}" />
+        </label>
+      </div>
+    </div>
+
+    <div class="lhm-table-wrap">
+      <table class="lhm-table">
+        <thead>
+          <tr>
+            <th style="width:48px;">#</th>
+            <th>Actor</th>
+            <th>Swap Actor</th>
+            <th style="width:76px;">Lock</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each tool.slots}}
+            <tr>
+              <td><span class="lhm-badge">{{displayNumber}}</span></td>
+              <td>
+                <div class="lhm-entity-cell">
+                  <img class="lhm-thumb" src="{{img}}" alt="" />
+                  <strong>{{name}}</strong>
+                </div>
+              </td>
+              <td>
+                <select data-field="swapSlot" data-slot-index="{{slotIndex}}">
+                  {{#each poolOptions}}
+                    <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+                  {{/each}}
+                </select>
+              </td>
+              <td>
+                <button type="button" class="lhm-btn-xs {{#if locked}}lhm-btn-accent{{/if}}" data-action="toolAction" data-sub-action="toggleLock" data-slot-index="{{slotIndex}}">
+                  <i class="fa-solid {{#if locked}}fa-lock{{else}}fa-lock-open{{/if}}"></i>
+                </button>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{/if}}
+
+  {{#if tool.isDone}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between">
+        <h3>Tokens Spawned</h3>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetSpawner">Spawn More</button>
+      </div>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

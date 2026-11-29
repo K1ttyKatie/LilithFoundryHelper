@@ -1,0 +1,148 @@
+<div class="lhm-tool-stack">
+  {{#if tool.isConfigure}}
+    <div class="lhm-card">
+      {{#if tool.hasToken}}
+        <div class="lhm-summary-banner">
+          <i class="fa-solid fa-store fa-lg"></i>
+          <div>
+            <strong>Target Merchant:</strong> {{tool.tokenName}} <span class="lhm-badge">{{tool.actorType}}</span>
+          </div>
+        </div>
+      {{else}}
+        <div class="lhm-badge lhm-badge-warn">Select a token on the active canvas to stock as a merchant.</div>
+      {{/if}}
+
+      <label class="lhm-field">
+        <span>Shop Specialization Preset</span>
+        <select data-field="presetId">
+          {{#each tool.presets}}
+            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <div class="lhm-grid-4">
+        <label class="lhm-field"><span>Min Level</span><input type="number" data-field="minLevel" min="0" max="30" value="{{tool.minLevel}}" /></label>
+        <label class="lhm-field"><span>Max Level</span><input type="number" data-field="maxLevel" min="0" max="30" value="{{tool.maxLevel}}" /></label>
+        <label class="lhm-field"><span>Item Count</span><input type="number" data-field="itemCount" min="1" max="200" value="{{tool.itemCount}}" /></label>
+        <label class="lhm-field"><span>Markup %</span><input type="number" data-field="markupPercent" min="-90" max="1000" value="{{tool.markupPercent}}" /></label>
+      </div>
+
+      <div class="lhm-row lhm-wrap">
+        <strong>Allowed Rarities:</strong>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rarity.common" {{#if tool.rarities.common}}checked{{/if}} /> Common</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rarity.uncommon" {{#if tool.rarities.uncommon}}checked{{/if}} /> Uncommon</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rarity.rare" {{#if tool.rarities.rare}}checked{{/if}} /> Rare</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rarity.unique" {{#if tool.rarities.unique}}checked{{/if}} /> Unique</label>
+      </div>
+
+      <div class="lhm-row lhm-wrap">
+        <label class="lhm-check-inline"><input type="checkbox" data-field="clearInventory" {{#if tool.clearInventory}}checked{{/if}} /> Clear existing inventory</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="randomQuantities" {{#if tool.randomQuantities}}checked{{/if}} /> Randomize stack quantities</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="convertToMerchant" {{#if tool.convertToMerchant}}checked{{/if}} /> Safe PF2e Merchant setup (Loot actor + Observer)</label>
+      </div>
+
+      <div class="lhm-actions-end">
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="generatePreview" {{#unless tool.hasToken}}disabled{{/unless}}>
+          <i class="fa-solid fa-dice"></i> Roll &amp; Preview Stock
+        </button>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isPreview}}
+    <div class="lhm-card lhm-row lhm-row-between lhm-wrap">
+      <div>
+        <strong>{{tool.summary.activeCount}}</strong> items • <strong>{{tool.summary.lockedCount}}</strong> locked • Est. Value: <strong>{{tool.summary.totalValueLabel}}</strong>
+      </div>
+      <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="rerollAll">
+          <i class="fa-solid fa-shuffle"></i> Re-roll Unlocked
+        </button>
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applyShop" {{#if tool.isBusy}}disabled{{/if}}>
+          <i class="fa-solid fa-store"></i> Stock Merchant ({{tool.summary.activeCount}})
+        </button>
+      </div>
+    </div>
+
+    <div class="lhm-card">
+      <label class="lhm-field">
+        <span>Add Specific Item from Matching Pool ({{tool.candidateCount}} candidates)</span>
+        <input type="text" data-field="addSearch" data-live-input="true" value="{{tool.addSearch}}" placeholder="Type 2+ letters to add an item..." />
+      </label>
+      {{#if tool.addMatches.length}}
+        <div class="lhm-row lhm-wrap">
+          {{#each tool.addMatches}}
+            <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="addCandidate" data-uuid="{{uuid}}">
+              <i class="fa-solid fa-plus"></i> {{name}} (Lvl {{level}})
+            </button>
+          {{/each}}
+        </div>
+      {{/if}}
+    </div>
+
+    <div class="lhm-table-wrap">
+      <table class="lhm-table">
+        <thead>
+          <tr>
+            <th style="width:30px;"></th>
+            <th>Item</th>
+            <th style="width:54px;">Lvl</th>
+            <th style="width:70px;">Qty</th>
+            <th style="width:110px;">Price (cp)</th>
+            <th style="width:90px;">Formatted</th>
+            <th style="width:115px;">Controls</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each tool.rows}}
+            <tr class="{{#unless included}}is-excluded{{/unless}}">
+              <td><input type="checkbox" data-field="rowIncluded" data-uuid="{{uuid}}" {{#if included}}checked{{/if}} /></td>
+              <td>
+                <div class="lhm-entity-cell">
+                  <img class="lhm-thumb-sm" src="{{img}}" alt="" />
+                  <div>
+                    <strong>{{name}}</strong>
+                    <div class="lhm-muted">{{type}} • {{rarity}}</div>
+                  </div>
+                </div>
+              </td>
+              <td>{{level}}</td>
+              <td><input type="number" class="lhm-input-sm" min="1" data-field="rowQty" data-uuid="{{uuid}}" value="{{quantity}}" /></td>
+              <td><input type="number" class="lhm-input-sm" min="1" data-field="rowFinalCp" data-uuid="{{uuid}}" value="{{finalCp}}" /></td>
+              <td><strong>{{finalPriceLabel}}</strong></td>
+              <td>
+                <div class="lhm-btn-group">
+                  <button type="button" class="lhm-btn-xs {{#if locked}}lhm-btn-accent{{/if}}" data-action="toolAction" data-sub-action="toggleLock" data-uuid="{{uuid}}" title="Pin item">
+                    <i class="fa-solid {{#if locked}}fa-lock{{else}}fa-lock-open{{/if}}"></i>
+                  </button>
+                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="rerollSingle" data-uuid="{{uuid}}" title="Re-roll item">
+                    <i class="fa-solid fa-dice"></i>
+                  </button>
+                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="removeRow" data-uuid="{{uuid}}" title="Remove">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{/if}}
+
+  {{#if tool.isDone}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between">
+        <h3>Merchant Stocked</h3>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetShop">Generate Another Shop</button>
+      </div>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

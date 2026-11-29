@@ -1,0 +1,168 @@
+<div class="lhm-tool-stack">
+  {{#if tool.isConfigure}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-wrap">
+        <strong>Target:</strong>
+        <label class="lhm-check-inline">
+          <input type="radio" name="smTargetMode" data-field="targetMode" value="tokens" {{#if tool.isTokensMode}}checked{{/if}} />
+          Selected Tokens ({{tool.controlledCount}})
+        </label>
+        <label class="lhm-check-inline">
+          <input type="radio" name="smTargetMode" data-field="targetMode" value="folder" {{#if tool.isFolderMode}}checked{{/if}} />
+          Actor Folder
+        </label>
+      </div>
+
+      {{#if tool.isTokensMode}}
+        <label class="lhm-check-inline">
+          <input type="checkbox" data-field="updateBaseActor" {{#if tool.updateBaseActor}}checked{{/if}} />
+          Also update Sidebar Base Actor (if unchecked, unlinks token so only the canvas copy changes)
+        </label>
+      {{else}}
+        <div class="lhm-row">
+          <select class="lhm-flex-1" data-field="folderId">
+            {{#each tool.folders}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{pathLabel}}</option>
+            {{/each}}
+          </select>
+          <label class="lhm-check-inline">
+            <input type="checkbox" data-field="includeSubfolders" {{#if tool.includeSubfolders}}checked{{/if}} />
+            Include Subfolders
+          </label>
+        </div>
+      {{/if}}
+
+      <div class="lhm-row lhm-wrap">
+        <label class="lhm-check-inline"><input type="checkbox" data-field="keepName" {{#if tool.keepName}}checked{{/if}} /> Keep Existing Name</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="keepArt" {{#if tool.keepArt}}checked{{/if}} /> Keep Existing Actor &amp; Token Art</label>
+      </div>
+    </div>
+
+    <div class="lhm-card">
+      <div class="lhm-row lhm-wrap">
+        <strong>Source:</strong>
+        <label class="lhm-check-inline">
+          <input type="radio" name="smSourceMode" data-field="sourceMode" value="compendium" {{#if tool.isCompendiumSource}}checked{{/if}} />
+          Compendium NPCs ({{tool.compendiumCount}})
+        </label>
+        <label class="lhm-check-inline">
+          <input type="radio" name="smSourceMode" data-field="sourceMode" value="world" {{#unless tool.isCompendiumSource}}checked{{/unless}} />
+          World Actors ({{tool.worldCount}})
+        </label>
+      </div>
+
+      <div class="lhm-grid-3">
+        <input type="text" data-field="searchQuery" data-live-input="true" value="{{tool.searchQuery}}" placeholder="Filter source actor..." />
+        <select data-field="levelFilter">
+          <option value="all">All Levels</option>
+          {{#each tool.levels}}
+            <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+        <select data-field="sortMode">
+          <option value="name-asc" {{#if (eq tool.sortMode "name-asc")}}selected{{/if}}>Name (A → Z)</option>
+          <option value="name-desc" {{#if (eq tool.sortMode "name-desc")}}selected{{/if}}>Name (Z → A)</option>
+          <option value="level-asc" {{#if (eq tool.sortMode "level-asc")}}selected{{/if}}>Level (Low → High)</option>
+          <option value="level-desc" {{#if (eq tool.sortMode "level-desc")}}selected{{/if}}>Level (High → Low)</option>
+        </select>
+      </div>
+
+      {{#if tool.sourceSummary}}
+        <div class="lhm-summary-banner">
+          <img class="lhm-thumb" src="{{tool.sourceSummary.img}}" alt="" />
+          <div class="lhm-flex-1">
+            <strong>{{tool.sourceSummary.name}}</strong> (Lvl {{tool.sourceSummary.level}} {{tool.sourceSummary.type}})
+            <div class="lhm-muted">
+              HP {{tool.sourceSummary.hp}} • AC {{tool.sourceSummary.ac}} • Fort +{{tool.sourceSummary.fort}} / Ref +{{tool.sourceSummary.ref}} / Will +{{tool.sourceSummary.will}} • {{tool.sourceSummary.itemCount}} Items • {{tool.sourceSummary.effectCount}} Effects
+            </div>
+          </div>
+          <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="buildPreview">
+            Preview Impact →
+          </button>
+        </div>
+      {{/if}}
+
+      <div class="lhm-scroll-list">
+        {{#each tool.displayPool}}
+          <button
+            type="button"
+            class="lhm-list-row {{#if selected}}selected{{/if}}"
+            data-action="toolAction"
+            data-sub-action="selectSource"
+            data-uuid="{{uuid}}"
+          >
+            <img class="lhm-thumb" src="{{img}}" loading="lazy" alt="" />
+            <span class="lhm-flex-1 lhm-text-left">
+              <strong>{{name}}</strong>
+              <span class="lhm-muted lhm-block">{{sourceLabel}}</span>
+            </span>
+            <span class="lhm-badge">Lvl {{level}}</span>
+          </button>
+        {{/each}}
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isPreview}}
+    <div class="lhm-card lhm-row lhm-row-between">
+      <div>
+        Mapping <strong>{{tool.sourceSummary.name}}</strong> onto <strong>{{tool.includedTargetCount}}</strong> target(s).
+        <div class="lhm-muted">Full pre-change snapshots will be stored in Session Rollback.</div>
+      </div>
+      <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
+        {{#if tool.isBusy}}
+          <button type="button" class="lhm-btn-danger" data-action="toolAction" data-sub-action="cancelBatch">Cancel</button>
+        {{else}}
+          <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applyStatMap">
+            <i class="fa-solid fa-clone"></i> Apply Stat Map ({{tool.includedTargetCount}})
+          </button>
+        {{/if}}
+      </div>
+    </div>
+
+    <div class="lhm-table-wrap">
+      <table class="lhm-table">
+        <thead>
+          <tr>
+            <th style="width:32px;"></th>
+            <th>Target</th>
+            <th>Scope</th>
+            <th>Result Name</th>
+            <th>Notes / Warnings</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each tool.targetRows}}
+            <tr>
+              <td><input type="checkbox" data-field="targetIncluded" data-key="{{key}}" {{#if included}}checked{{/if}} {{#if disabled}}disabled{{/if}} /></td>
+              <td>
+                <div class="lhm-entity-cell">
+                  <img class="lhm-thumb" src="{{img}}" alt="" />
+                  <span>{{name}}</span>
+                </div>
+              </td>
+              <td><span class="lhm-badge">{{kind}}</span></td>
+              <td>{{newNamePreview}}</td>
+              <td>{{#if warning}}<span class="lhm-badge lhm-badge-warn">{{warning}}</span>{{else}}<span class="lhm-muted">OK</span>{{/if}}</td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{/if}}
+
+  {{#if tool.isDone}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between">
+        <h3>Stat Mapping Complete</h3>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetStatMapper">Map More</button>
+      </div>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

@@ -1,0 +1,46 @@
+<div class="lhm-tool-stack">
+  <div class="lhm-card lhm-row lhm-row-between">
+    <div>
+      <strong>Session Rollback &amp; Snapshots</strong>
+      <div class="lhm-muted">Up to 25 recent runs from this Foundry session can be reverted in 1 click or exported as JSON backups.</div>
+    </div>
+    {{#if tool.hasEntries}}
+      <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="clearHistory">Clear History</button>
+    {{/if}}
+  </div>
+
+  {{#if tool.hasEntries}}
+    {{#each tool.entries}}
+      <div class="lhm-card">
+        <div class="lhm-row lhm-row-between lhm-wrap">
+          <div>
+            <strong>{{toolTitle}}</strong>
+            <span class="lhm-badge">{{timeLabel}}</span>
+            <span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span>
+            <div class="lhm-muted">{{summary}} ({{operationCount}} rollback step(s))</div>
+          </div>
+          <div class="lhm-btn-group">
+            <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="exportSnapshot" data-run-id="{{runId}}">
+              <i class="fa-solid fa-download"></i> Export JSON
+            </button>
+            <button type="button" class="lhm-btn-danger" data-action="toolAction" data-sub-action="undoRun" data-run-id="{{runId}}" {{#unless canUndo}}disabled{{/unless}}>
+              <i class="fa-solid fa-rotate-left"></i> Undo Run
+            </button>
+          </div>
+        </div>
+        {{#if rollbackResults.length}}
+          <ul class="lhm-outcome-list">
+            {{#each rollbackResults}}
+              <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+            {{/each}}
+          </ul>
+        {{/if}}
+      </div>
+    {{/each}}
+  {{else}}
+    <div class="lhm-empty-state">
+      <i class="fa-solid fa-clock-rotate-left fa-2x"></i>
+      <p>No runs recorded in this session yet.</p>
+    </div>
+  {{/if}}
+</div>

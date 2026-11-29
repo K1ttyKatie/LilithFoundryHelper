@@ -1,0 +1,123 @@
+<div class="lhm-tool-stack">
+  {{#if tool.isConfigure}}
+    <div class="lhm-card">
+      <div class="lhm-field">
+        <span>Image Folder Path (Foundry Data or Windows path)</span>
+        <div class="lhm-row">
+          <input type="text" class="lhm-flex-1" data-field="folderPath" value="{{tool.folderPath}}" placeholder="e.g. worlds/my-world/tokens/npcs" />
+          <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="browseFolder">
+            <i class="fa-solid fa-folder-open"></i> Browse
+          </button>
+        </div>
+      </div>
+
+      <div class="lhm-grid-2">
+        <label class="lhm-field">
+          <span>Target Actor Folder</span>
+          <select data-field="existingFolderId">
+            <option value="">-- Create New Folder --</option>
+            {{#each tool.folders}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{pathLabel}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>New Folder Name</span>
+          <input type="text" data-field="newFolderName" value="{{tool.newFolderName}}" placeholder="Imported NPCs" />
+        </label>
+      </div>
+
+      <div class="lhm-row lhm-wrap">
+        <label class="lhm-check-inline"><input type="checkbox" data-field="actorLink" {{#if tool.actorLink}}checked{{/if}} /> Link Prototype Token</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="placeTokens" {{#if tool.placeTokens}}checked{{/if}} {{#unless tool.hasScene}}disabled{{/unless}} /> Place Tokens on Active Scene</label>
+      </div>
+
+      <div class="lhm-row lhm-wrap">
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rule.decodeUri" {{#if tool.rules.decodeUri}}checked{{/if}} /> Decode %20</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rule.stripTokenSuffix" {{#if tool.rules.stripTokenSuffix}}checked{{/if}} /> Strip _token</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rule.replaceUnderscores" {{#if tool.rules.replaceUnderscores}}checked{{/if}} /> Replace _ / -</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rule.titleCase" {{#if tool.rules.titleCase}}checked{{/if}} /> Title Case</label>
+      </div>
+
+      <div class="lhm-grid-2">
+        <label class="lhm-field"><span>Name Prefix (optional)</span><input type="text" data-field="rule.prefix" value="{{tool.rules.prefix}}" /></label>
+        <label class="lhm-field"><span>Name Suffix (optional)</span><input type="text" data-field="rule.suffix" value="{{tool.rules.suffix}}" /></label>
+      </div>
+
+      <div class="lhm-actions-end">
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="scanFolder">
+          <i class="fa-solid fa-eye"></i> Scan &amp; Preview Images
+        </button>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isPreview}}
+    <div class="lhm-card lhm-row lhm-row-between">
+      <div>
+        <strong>{{tool.includedCount}} / {{tool.totalCount}}</strong> images selected
+        {{#if tool.duplicateCount}}
+          <span class="lhm-badge lhm-badge-warn">{{tool.duplicateCount}} duplicate name(s)</span>
+        {{/if}}
+        {{#if tool.hasInvalid}}
+          <span class="lhm-badge lhm-badge-danger">Blank name detected</span>
+        {{/if}}
+      </div>
+      <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectAll">All</button>
+        <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectNone">None</button>
+        <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="reapplyRules">Reset Names</button>
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applyImport" {{#if tool.isBusy}}disabled{{/if}}>
+          <i class="fa-solid fa-users"></i> Create {{tool.includedCount}} NPC(s)
+        </button>
+      </div>
+    </div>
+
+    {{#if tool.placeTokens}}
+      <div class="lhm-card lhm-row">
+        <svg class="lhm-minimap" viewBox="0 0 200 110" width="200" height="110" aria-label="Token placement grid preview">
+          <rect x="2" y="2" width="196" height="106" rx="4" class="lhm-svg-bg" />
+          {{#each tool.placement.svgPoints}}
+            <circle cx="{{cx}}" cy="{{cy}}" r="4" class="lhm-svg-dot" />
+          {{/each}}
+        </svg>
+        <div class="lhm-muted">
+          <strong>Placement Preview:</strong> {{tool.placement.cols}} columns × {{tool.placement.rows}} rows inside active scene bounds (grid-snapped).
+        </div>
+      </div>
+    {{/if}}
+
+    <div class="lhm-thumb-grid">
+      {{#each tool.rows}}
+        <div class="lhm-thumb-card {{#unless included}}is-excluded{{/unless}}">
+          <div class="lhm-thumb-card-top">
+            <input type="checkbox" data-field="rowIncluded" data-index="{{index}}" {{#if included}}checked{{/if}} />
+            <span class="lhm-muted lhm-truncate" title="{{filename}}">{{filename}}</span>
+          </div>
+          <img class="lhm-thumb-lg" src="{{img}}" loading="lazy" alt="" />
+          <input type="text" data-field="rowName" data-index="{{index}}" value="{{name}}" />
+          <div class="lhm-row lhm-wrap">
+            {{#if duplicateInBatch}}<span class="lhm-badge lhm-badge-warn">Duplicate in batch</span>{{/if}}
+            {{#if existsInFolder}}<span class="lhm-badge lhm-badge-warn">Exists in folder</span>{{/if}}
+            {{#if invalidName}}<span class="lhm-badge lhm-badge-danger">Required</span>{{/if}}
+          </div>
+        </div>
+      {{/each}}
+    </div>
+  {{/if}}
+
+  {{#if tool.isDone}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between">
+        <h3>Import Complete</h3>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetImporter">Import Another Folder</button>
+      </div>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

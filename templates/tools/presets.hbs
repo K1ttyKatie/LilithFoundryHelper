@@ -1,0 +1,65 @@
+<div class="lhm-tool-stack">
+  <div class="lhm-card">
+    <h3>Shop Specialization Presets</h3>
+    <div class="lhm-grid-3">
+      <label class="lhm-field"><span>Preset Label</span><input type="text" data-field="shop.label" value="{{tool.shopDraft.label}}" placeholder="e.g. Dwarven Forge" /></label>
+      <label class="lhm-field"><span>Require Traits (comma-sep)</span><input type="text" data-field="shop.requireTraitsText" value="{{tool.shopDraft.requireTraitsText}}" placeholder="dwarf, precious" /></label>
+      <label class="lhm-field"><span>Exclude Traits (comma-sep)</span><input type="text" data-field="shop.excludeTraitsText" value="{{tool.shopDraft.excludeTraitsText}}" placeholder="cursed" /></label>
+    </div>
+    <div class="lhm-row lhm-wrap">
+      <strong>Item Types:</strong>
+      {{#each tool.itemTypes}}
+        <label class="lhm-check-inline">
+          <input type="checkbox" data-field="shop.type" value="{{key}}" {{#if checked}}checked{{/if}} /> {{key}}
+        </label>
+      {{/each}}
+    </div>
+    <div class="lhm-actions-end">
+      <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="saveShopPreset">
+        <i class="fa-solid fa-floppy-disk"></i> Save Shop Preset
+      </button>
+    </div>
+
+    <ul class="lhm-outcome-list">
+      {{#each tool.shopPresets}}
+        <li class="lhm-row lhm-row-between">
+          <span><strong>{{label}}</strong> {{#if builtin}}<span class="lhm-badge">Built-in</span>{{else}}<span class="lhm-badge lhm-badge-accent">Custom</span>{{/if}}</span>
+          {{#unless builtin}}
+            <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="deleteShopPreset" data-preset-id="{{id}}">Delete</button>
+          {{/unless}}
+        </li>
+      {{/each}}
+    </ul>
+  </div>
+
+  <div class="lhm-card">
+    <h3>Name Cleaner Rule Presets</h3>
+    <div class="lhm-grid-3">
+      <label class="lhm-field"><span>Preset Label</span><input type="text" data-field="name.label" value="{{tool.nameDraft.label}}" placeholder="e.g. Strip Version Tags" /></label>
+      <label class="lhm-field"><span>Regex Find</span><input type="text" data-field="name.customPattern" value="{{tool.nameDraft.customPattern}}" /></label>
+      <label class="lhm-field"><span>Replace With</span><input type="text" data-field="name.customReplacement" value="{{tool.nameDraft.customReplacement}}" /></label>
+    </div>
+    <div class="lhm-row lhm-wrap">
+      <label class="lhm-check-inline"><input type="checkbox" data-field="name.decodeUri" {{#if tool.nameDraft.decodeUri}}checked{{/if}} /> Decode %20</label>
+      <label class="lhm-check-inline"><input type="checkbox" data-field="name.stripTokenSuffix" {{#if tool.nameDraft.stripTokenSuffix}}checked{{/if}} /> Strip _token</label>
+      <label class="lhm-check-inline"><input type="checkbox" data-field="name.replaceUnderscores" {{#if tool.nameDraft.replaceUnderscores}}checked{{/if}} /> Replace _</label>
+      <label class="lhm-check-inline"><input type="checkbox" data-field="name.titleCase" {{#if tool.nameDraft.titleCase}}checked{{/if}} /> Title Case</label>
+    </div>
+    <div class="lhm-actions-end">
+      <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="saveNamePreset">
+        <i class="fa-solid fa-floppy-disk"></i> Save Name Preset
+      </button>
+    </div>
+
+    <ul class="lhm-outcome-list">
+      {{#each tool.namePresets}}
+        <li class="lhm-row lhm-row-between">
+          <span><strong>{{label}}</strong> {{#if builtin}}<span class="lhm-badge">Built-in</span>{{else}}<span class="lhm-badge lhm-badge-accent">Custom</span>{{/if}}</span>
+          {{#unless builtin}}
+            <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="deleteNamePreset" data-preset-id="{{id}}">Delete</button>
+          {{/unless}}
+        </li>
+      {{/each}}
+    </ul>
+  </div>
+</div>

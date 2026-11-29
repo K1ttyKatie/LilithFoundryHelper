@@ -1,0 +1,24 @@
+<main class="lhm-workspace">
+  {{#if allowed}}
+    <header class="lhm-workspace-header">
+      <div>
+        <h2 class="lhm-workspace-title">{{activeTitle}}</h2>
+        <p class="lhm-workspace-desc">{{activeDesc}}</p>
+      </div>
+      <button type="button" class="lhm-btn-ghost" data-action="refreshScene" title="{{localize "lilith-helper-module.Common.Refresh"}}">
+        <i class="fa-solid fa-rotate"></i>
+        <span>{{localize "lilith-helper-module.Common.Refresh"}}</span>
+      </button>
+    </header>
+
+    <section class="lhm-workspace-body">
+      {{> (lookup this "activeTemplate")}}
+    </section>
+  {{else}}
+    <section class="lhm-empty-state" role="status">
+      <i class="fa-solid fa-shield-halved fa-2x"></i>
+      <h3>{{localize "lilith-helper-module.Errors.AccessDeniedTitle"}}</h3>
+      <p>{{localize "lilith-helper-module.Errors.GMOnly"}}</p>
+    </section>
+  {{/if}}
+</main>

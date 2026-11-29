@@ -1,0 +1,12 @@
+{
+  "name": "lilith-helper-module",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Foundry VTT v14 & Pathfinder 2e GM Workbench Module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check:syntax": "node tools/check-syntax.mjs",
+    "build:zip": "node tools/package-release.mjs"
+  }
+}

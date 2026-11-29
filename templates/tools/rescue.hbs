@@ -1,0 +1,125 @@
+<div class="lhm-tool-stack">
+  {{#if tool.isConfigure}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-wrap">
+        <strong>Scan Scope:</strong>
+        <label class="lhm-check-inline">
+          <input type="radio" name="rescueScope" data-field="scanScope" value="selected" {{#if tool.isSelectedScope}}checked{{/if}} />
+          Selected Tokens ({{tool.controlledCount}})
+        </label>
+        <label class="lhm-check-inline">
+          <input type="radio" name="rescueScope" data-field="scanScope" value="scene" {{#unless tool.isSelectedScope}}checked{{/unless}} />
+          All Tokens on Active Scene
+        </label>
+      </div>
+
+      <label class="lhm-field">
+        <span>Restore Actor Folder Name (for Compendium imports)</span>
+        <input type="text" data-field="restoreFolderName" value="{{tool.restoreFolderName}}" />
+      </label>
+
+      <div class="lhm-actions-end">
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="scanBroken" {{#unless tool.hasScene}}disabled{{/unless}}>
+          <i class="fa-solid fa-stethoscope"></i> Scan for Broken Tokens
+        </button>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isPreview}}
+    <div class="lhm-card lhm-row lhm-row-between lhm-wrap">
+      <div>
+        <strong>{{tool.matchedCount}}</strong> ready to repair
+        {{#if tool.unmatchedCount}}<span class="lhm-badge lhm-badge-warn">{{tool.unmatchedCount}} unmatched — pick manually below</span>{{/if}}
+      </div>
+      <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applyRescue" {{#if tool.isBusy}}disabled{{/if}}>
+          <i class="fa-solid fa-kit-medical"></i> Repair {{tool.matchedCount}} Token(s)
+        </button>
+      </div>
+    </div>
+
+    {{#if tool.pickingTokenId}}
+      <div class="lhm-card lhm-picker-box">
+        <div class="lhm-row lhm-row-between">
+          <strong>Pick Replacement Actor</strong>
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="closePicker">Close</button>
+        </div>
+        <input type="text" data-field="pickerQuery" data-live-input="true" value="{{tool.pickerQuery}}" placeholder="Search World or Compendium actors..." />
+        <div class="lhm-scroll-list lhm-scroll-sm">
+          {{#each tool.pickerResults}}
+            <button type="button" class="lhm-list-row" data-action="toolAction" data-sub-action="chooseManualMatch" data-uuid="{{uuid}}">
+              <img class="lhm-thumb-sm" src="{{img}}" alt="" />
+              <span class="lhm-flex-1 lhm-text-left"><strong>{{name}}</strong> <span class="lhm-muted">({{sourceLabel}})</span></span>
+              <span class="lhm-badge">Select</span>
+            </button>
+          {{/each}}
+        </div>
+      </div>
+    {{/if}}
+
+    <div class="lhm-table-wrap">
+      <table class="lhm-table">
+        <thead>
+          <tr>
+            <th style="width:30px;"></th>
+            <th>Broken Token</th>
+            <th>Proposed Match</th>
+            <th style="width:110px;">Strategy</th>
+            <th style="width:90px;">Override</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each tool.rows}}
+            <tr>
+              <td><input type="checkbox" data-field="rowIncluded" data-token-id="{{tokenId}}" {{#if included}}checked{{/if}} {{#unless match}}disabled{{/unless}} /></td>
+              <td>
+                <div class="lhm-entity-cell">
+                  <img class="lhm-thumb" src="{{tokenImg}}" alt="" />
+                  <div>
+                    <strong>{{tokenName}}</strong>
+                    {{#if sourceUuid}}<div class="lhm-muted lhm-truncate">{{sourceUuid}}</div>{{/if}}
+                  </div>
+                </div>
+              </td>
+              <td>
+                {{#if match}}
+                  <div class="lhm-entity-cell">
+                    <img class="lhm-thumb-sm" src="{{match.img}}" alt="" />
+                    <div>
+                      <strong>{{match.name}}</strong>
+                      <div class="lhm-muted">{{match.sourceLabel}}</div>
+                    </div>
+                  </div>
+                {{else}}
+                  <span class="lhm-badge lhm-badge-danger">No automatic match</span>
+                {{/if}}
+              </td>
+              <td><span class="lhm-badge">{{strategy}}</span></td>
+              <td>
+                <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="openPicker" data-token-id="{{tokenId}}">
+                  Pick...
+                </button>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{/if}}
+
+  {{#if tool.isDone}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between">
+        <h3>Rescue Complete</h3>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetRescue">Scan Again</button>
+      </div>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

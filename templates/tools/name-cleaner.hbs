@@ -1,0 +1,114 @@
+<div class="lhm-tool-stack">
+  {{#if tool.isConfigure}}
+    <div class="lhm-card">
+      <div class="lhm-grid-2">
+        <label class="lhm-field">
+          <span>Target Actor Folder</span>
+          <select data-field="folderId">
+            {{#each tool.folders}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{pathLabel}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Rule Preset</span>
+          <select data-field="presetId">
+            {{#each tool.presets}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+
+      <div class="lhm-row lhm-wrap">
+        <label class="lhm-check-inline"><input type="checkbox" data-field="includeSubfolders" {{#if tool.includeSubfolders}}checked{{/if}} /> Include Subfolders</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="updateSceneTokens" {{#if tool.updateSceneTokens}}checked{{/if}} /> Update Placed Scene Tokens</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="updateJournals" {{#if tool.updateJournals}}checked{{/if}} /> Update Journal Titles &amp; Text (HTML-safe)</label>
+      </div>
+
+      <div class="lhm-row lhm-wrap">
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rule.decodeUri" {{#if tool.rules.decodeUri}}checked{{/if}} /> Decode %20</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rule.stripTokenSuffix" {{#if tool.rules.stripTokenSuffix}}checked{{/if}} /> Strip _token</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rule.replaceUnderscores" {{#if tool.rules.replaceUnderscores}}checked{{/if}} /> Replace _ / %</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rule.titleCase" {{#if tool.rules.titleCase}}checked{{/if}} /> Title Case</label>
+      </div>
+
+      <div class="lhm-grid-2">
+        <label class="lhm-field">
+          <span>Custom Regex Find (optional)</span>
+          <input type="text" data-field="rule.customPattern" value="{{tool.rules.customPattern}}" placeholder="e.g. \\s+v\\d+$" />
+        </label>
+        <label class="lhm-field">
+          <span>Replace With</span>
+          <input type="text" data-field="rule.customReplacement" value="{{tool.rules.customReplacement}}" />
+        </label>
+      </div>
+
+      {{#if tool.regexError}}
+        <div class="lhm-badge lhm-badge-danger">Regex error: {{tool.regexError}}</div>
+      {{/if}}
+
+      <div class="lhm-actions-end">
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="buildPreview">
+          <i class="fa-solid fa-eye"></i> Preview Renames
+        </button>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isPreview}}
+    <div class="lhm-card lhm-row lhm-row-between">
+      <div><strong>{{tool.includedCount}}</strong> actor(s) queued for rename</div>
+      <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="reapplyRules">Reset Manual Edits</button>
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applyRename" {{#if tool.isBusy}}disabled{{/if}}>
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Apply Rename ({{tool.includedCount}})
+        </button>
+      </div>
+    </div>
+
+    <div class="lhm-table-wrap">
+      <table class="lhm-table">
+        <thead>
+          <tr>
+            <th style="width:30px;"></th>
+            <th>Current Name</th>
+            <th>New Name (Editable)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each tool.rows}}
+            <tr>
+              <td><input type="checkbox" data-field="rowIncluded" data-actor-id="{{actorId}}" {{#if included}}checked{{/if}} /></td>
+              <td>
+                <div class="lhm-entity-cell">
+                  <img class="lhm-thumb-sm" src="{{img}}" alt="" />
+                  <code>{{oldName}}</code>
+                </div>
+              </td>
+              <td>
+                <input type="text" class="lhm-w100" data-field="rowNewName" data-actor-id="{{actorId}}" value="{{newName}}" />
+                {{#if invalid}}<span class="lhm-badge lhm-badge-danger">Name cannot be blank</span>{{/if}}
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{/if}}
+
+  {{#if tool.isDone}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between">
+        <h3>Rename Complete</h3>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetCleaner">Clean Another Folder</button>
+      </div>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

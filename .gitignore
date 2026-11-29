@@ -1,0 +1,23 @@
+# Excluded agent tooling and reference scripts (never part of the module repo or release)
+.agents/
+Individual_Scripts/
+
+# Build & release artifacts
+releases/
+dist/
+*.zip
+
+# Node & OS artifacts
+node_modules/
+npm-debug.log*
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor scratch
+.vscode/
+.idea/
+*.swp
+*.swo

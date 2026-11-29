@@ -1,0 +1,158 @@
+<div class="lhm-tool-stack">
+  <div class="lhm-card">
+    <div class="lhm-row">
+      <input
+        type="text"
+        class="lhm-flex-1"
+        data-field="query"
+        value="{{tool.query}}"
+        placeholder="Search actor name, trait, ability, or bio..."
+        autocomplete="off"
+      />
+      <button
+        type="button"
+        class="lhm-btn-primary"
+        data-action="toolAction"
+        data-sub-action="runSearch"
+        {{#if tool.isSearching}}disabled{{/if}}
+      >
+        <i class="fa-solid fa-magnifying-glass"></i> Search
+      </button>
+      <button
+        type="button"
+        class="lhm-btn-ghost"
+        data-action="toolAction"
+        data-sub-action="cancelSearch"
+        {{#unless tool.isSearching}}disabled{{/unless}}
+      >
+        <i class="fa-solid fa-stop"></i> Cancel
+      </button>
+    </div>
+
+    <div class="lhm-grid-4">
+      <label class="lhm-field">
+        <span>Min Level</span>
+        <input type="number" data-field="minLevel" value="{{tool.minLevel}}" placeholder="-1" />
+      </label>
+      <label class="lhm-field">
+        <span>Max Level</span>
+        <input type="number" data-field="maxLevel" value="{{tool.maxLevel}}" placeholder="25" />
+      </label>
+      <label class="lhm-field">
+        <span>Sort</span>
+        <select data-field="sortBy">
+          <option value="level-asc" {{#if (eq tool.sortBy "level-asc")}}selected{{/if}}>Level (Low → High)</option>
+          <option value="level-desc" {{#if (eq tool.sortBy "level-desc")}}selected{{/if}}>Level (High → Low)</option>
+          <option value="name-asc" {{#if (eq tool.sortBy "name-asc")}}selected{{/if}}>Name (A → Z)</option>
+          <option value="name-desc" {{#if (eq tool.sortBy "name-desc")}}selected{{/if}}>Name (Z → A)</option>
+        </select>
+      </label>
+      <label class="lhm-check-inline">
+        <input type="checkbox" data-field="deepSearch" {{#if tool.deepSearch}}checked{{/if}} />
+        <span>Deep Search (items &amp; bios)</span>
+      </label>
+    </div>
+
+    <details class="lhm-details">
+      <summary class="lhm-details-summary">
+        <strong>Actor Compendiums ({{tool.packCount}})</strong>
+        <span class="lhm-btn-group">
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectAllPacks">All</button>
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectNoPacks">None</button>
+        </span>
+      </summary>
+      <div class="lhm-check-grid">
+        {{#each tool.packs}}
+          <label class="lhm-check-item" title="{{collection}}">
+            <input type="checkbox" data-field="packId" value="{{collection}}" {{#if checked}}checked{{/if}} />
+            <span>{{title}}</span>
+          </label>
+        {{/each}}
+      </div>
+    </details>
+  </div>
+
+  <div class="lhm-card lhm-row lhm-row-between">
+    <div class="lhm-row lhm-flex-1">
+      <label class="lhm-field lhm-flex-1">
+        <span>Import Target Folder</span>
+        <select data-field="targetFolderId">
+          <option value="">-- Create / Use Named Folder --</option>
+          {{#each tool.folders}}
+            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{pathLabel}}</option>
+          {{/each}}
+        </select>
+      </label>
+      {{#unless tool.targetFolderId}}
+        <label class="lhm-field lhm-flex-1">
+          <span>Folder Name</span>
+          <input type="text" data-field="newFolderName" value="{{tool.newFolderName}}" />
+        </label>
+      {{/unless}}
+    </div>
+    <div class="lhm-btn-group">
+      <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectAllResults">Select All</button>
+      <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectNoResults">Clear</button>
+      <button
+        type="button"
+        class="lhm-btn-primary"
+        data-action="toolAction"
+        data-sub-action="importSelected"
+        {{#unless tool.selectedCount}}disabled{{/unless}}
+      >
+        <i class="fa-solid fa-file-import"></i> Import Selected ({{tool.selectedCount}})
+      </button>
+    </div>
+  </div>
+
+  {{#if tool.results.length}}
+    <div class="lhm-table-wrap">
+      <table class="lhm-table">
+        <thead>
+          <tr>
+            <th style="width:32px;"></th>
+            <th>Actor</th>
+            <th style="width:76px;">Level</th>
+            <th>Compendium</th>
+            <th style="width:130px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each tool.results}}
+            <tr>
+              <td><input type="checkbox" data-field="selectResult" data-uuid="{{uuid}}" {{#if selected}}checked{{/if}} /></td>
+              <td>
+                <div class="lhm-entity-cell">
+                  <img class="lhm-thumb" src="{{img}}" loading="lazy" alt="" />
+                  <div>
+                    <div class="lhm-entity-name">{{name}}</div>
+                    {{#if existsInTarget}}<span class="lhm-badge lhm-badge-warn">Already in folder</span>{{/if}}
+                  </div>
+                </div>
+              </td>
+              <td><span class="lhm-badge">{{levelLabel}}</span></td>
+              <td class="lhm-muted">{{pack}}</td>
+              <td>
+                <div class="lhm-btn-group">
+                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="openSheet" data-uuid="{{uuid}}">Sheet</button>
+                  <button type="button" class="lhm-btn-xs lhm-btn-primary" data-action="toolAction" data-sub-action="importSingle" data-uuid="{{uuid}}">Import</button>
+                </div>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{/if}}
+
+  {{#if tool.outcomes.length}}
+    <div class="lhm-card">
+      <h4>Last Import Outcomes</h4>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

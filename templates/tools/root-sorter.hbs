@@ -1,0 +1,88 @@
+<div class="lhm-tool-stack">
+  {{#if tool.isConfigure}}
+    <div class="lhm-card">
+      <div class="lhm-grid-3">
+        <label class="lhm-field">
+          <span>Document Type</span>
+          <select data-field="docType">
+            {{#each tool.docTypes}}
+              <option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Existing Folder (optional)</span>
+          <select data-field="existingFolderId">
+            <option value="">-- Create / Use Named Folder --</option>
+            {{#each tool.folders}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{pathLabel}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>New Folder Name</span>
+          <input type="text" data-field="newFolderName" value="{{tool.newFolderName}}" />
+        </label>
+      </div>
+      <div class="lhm-actions-end">
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="scanRoot">
+          <i class="fa-solid fa-folder-tree"></i> Scan Loose Root Documents
+        </button>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isPreview}}
+    <div class="lhm-card lhm-row lhm-row-between">
+      <div><strong>{{tool.includedCount}}</strong> loose document(s) selected</div>
+      <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectAll">All</button>
+        <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="selectNone">None</button>
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applySort" {{#if tool.isBusy}}disabled{{/if}}>
+          <i class="fa-solid fa-folder-plus"></i> Move {{tool.includedCount}} Document(s)
+        </button>
+      </div>
+    </div>
+
+    <div class="lhm-table-wrap">
+      <table class="lhm-table">
+        <thead>
+          <tr>
+            <th style="width:30px;"></th>
+            <th>Document</th>
+            <th>Subtype</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each tool.rows}}
+            <tr>
+              <td><input type="checkbox" data-field="rowIncluded" data-doc-id="{{id}}" {{#if included}}checked{{/if}} /></td>
+              <td>
+                <div class="lhm-entity-cell">
+                  <img class="lhm-thumb-sm" src="{{img}}" alt="" />
+                  <strong>{{name}}</strong>
+                </div>
+              </td>
+              <td class="lhm-muted">{{subtype}}</td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{/if}}
+
+  {{#if tool.isDone}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between">
+        <h3>Sorting Complete</h3>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetSorter">Sort Another Type</button>
+      </div>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

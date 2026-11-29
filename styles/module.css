@@ -1,0 +1,693 @@
+/* Lilith Helper Module — Scoped Foundry v14 & PF2e Theme-Aware Styles */
+
+.application.lilith-helper-module {
+  --lhm-accent: #7a1212;
+  --lhm-accent-hover: #991b1b;
+  --lhm-gold: #c9a227;
+  --lhm-surface: rgba(128, 128, 128, 0.08);
+  --lhm-surface-strong: rgba(128, 128, 128, 0.16);
+  --lhm-border: var(--color-border-light-primary, rgba(128, 128, 128, 0.35));
+  --lhm-radius: 6px;
+  --lhm-gap: 0.65rem;
+  --lhm-pad: 0.65rem;
+  min-inline-size: min(96vw, 44rem);
+}
+
+.application.lilith-helper-module.lhm-compact {
+  --lhm-gap: 0.4rem;
+  --lhm-pad: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.lilith-helper-module .window-content {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  grid-template-rows: 1fr auto;
+  grid-template-areas:
+    "sidebar workspace"
+    "footer footer";
+  padding: 0;
+  overflow: hidden;
+  min-block-size: 0;
+}
+
+/* Sidebar */
+.lilith-helper-module .lhm-sidebar {
+  grid-area: sidebar;
+  display: flex;
+  flex-direction: column;
+  border-inline-end: 1px solid var(--lhm-border);
+  background: var(--lhm-surface);
+  min-block-size: 0;
+}
+
+.lilith-helper-module .lhm-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-block-end: 1px solid var(--lhm-border);
+  background: linear-gradient(135deg, rgba(122, 18, 18, 0.25), transparent);
+}
+
+.lilith-helper-module .lhm-brand > i {
+  font-size: 1.25rem;
+  color: var(--lhm-gold);
+}
+
+.lilith-helper-module .lhm-brand-title {
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.lilith-helper-module .lhm-brand-sub {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.lilith-helper-module .lhm-nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lilith-helper-module .lhm-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.lilith-helper-module .lhm-nav-group-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.65;
+  padding: 0.2rem 0.45rem;
+}
+
+.lilith-helper-module .lhm-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--lhm-radius);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+.lilith-helper-module .lhm-nav-btn:hover {
+  background: var(--lhm-surface-strong);
+}
+
+.lilith-helper-module .lhm-nav-btn.active {
+  background: rgba(122, 18, 18, 0.35);
+  border-color: var(--lhm-gold);
+  font-weight: 600;
+}
+
+.lilith-helper-module .lhm-nav-btn > i {
+  width: 1rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.lilith-helper-module .lhm-nav-divider {
+  border-block-start: 1px solid var(--lhm-border);
+  margin: 0.25rem 0;
+}
+
+/* Workspace */
+.lilith-helper-module .lhm-workspace {
+  grid-area: workspace;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.lilith-helper-module .lhm-workspace-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-block-end: 1px solid var(--lhm-border);
+}
+
+.lilith-helper-module .lhm-workspace-title {
+  margin: 0;
+  font-size: 1.05rem;
+  border: none;
+}
+
+.lilith-helper-module .lhm-workspace-desc {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.78;
+}
+
+.lilith-helper-module .lhm-workspace-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.75rem 0.9rem;
+  min-block-size: 0;
+}
+
+/* Footer */
+.lilith-helper-module .lhm-footer {
+  grid-area: footer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.9rem;
+  border-block-start: 1px solid var(--lhm-border);
+  background: var(--lhm-surface);
+  font-size: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.lilith-helper-module .lhm-footer-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.lilith-helper-module .lhm-footer-status {
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+
+/* Layout & Cards */
+.lilith-helper-module .lhm-tool-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lhm-gap);
+}
+
+.lilith-helper-module .lhm-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lhm-gap);
+  padding: var(--lhm-pad);
+  border: 1px solid var(--lhm-border);
+  border-radius: var(--lhm-radius);
+  background: var(--lhm-surface);
+}
+
+.lilith-helper-module .lhm-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.lilith-helper-module .lhm-row-between {
+  justify-content: space-between;
+}
+
+.lilith-helper-module .lhm-wrap {
+  flex-wrap: wrap;
+}
+
+.lilith-helper-module .lhm-flex-1 {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.lilith-helper-module .lhm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.55rem;
+}
+
+.lilith-helper-module .lhm-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.55rem;
+}
+
+.lilith-helper-module .lhm-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.55rem;
+}
+
+.lilith-helper-module .lhm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+}
+
+.lilith-helper-module .lhm-field > span {
+  font-weight: 600;
+  opacity: 0.88;
+}
+
+.lilith-helper-module .lhm-check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.lilith-helper-module .lhm-actions-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Buttons */
+.lilith-helper-module .lhm-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.lilith-helper-module .lhm-btn-primary,
+.lilith-helper-module .lhm-btn-ghost,
+.lilith-helper-module .lhm-btn-danger,
+.lilith-helper-module .lhm-btn-xs {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lilith-helper-module .lhm-btn-primary {
+  background: var(--lhm-accent);
+  border: 1px solid var(--lhm-gold);
+  color: #fff;
+  font-weight: 600;
+  padding: 0.35rem 0.75rem;
+}
+
+.lilith-helper-module .lhm-btn-primary:hover:not(:disabled) {
+  background: var(--lhm-accent-hover);
+}
+
+.lilith-helper-module .lhm-btn-danger {
+  background: #7f1d1d;
+  border: 1px solid #ef4444;
+  color: #fff;
+  padding: 0.35rem 0.7rem;
+}
+
+.lilith-helper-module .lhm-btn-ghost {
+  padding: 0.35rem 0.65rem;
+}
+
+.lilith-helper-module .lhm-btn-xs {
+  padding: 0.2rem 0.45rem;
+  font-size: 0.78rem;
+}
+
+.lilith-helper-module .lhm-btn-accent {
+  background: rgba(201, 162, 39, 0.28);
+  border-color: var(--lhm-gold);
+}
+
+.lilith-helper-module button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Badges & Status Pills */
+.lilith-helper-module .lhm-badge,
+.lilith-helper-module .lhm-pill,
+.lilith-helper-module .lhm-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  border: 1px solid var(--lhm-border);
+  background: var(--lhm-surface-strong);
+}
+
+.lilith-helper-module .lhm-badge-accent {
+  background: rgba(122, 18, 18, 0.35);
+  border-color: var(--lhm-gold);
+}
+
+.lilith-helper-module .lhm-badge-ok,
+.lilith-helper-module .lhm-pill-ok,
+.lilith-helper-module .lhm-status-Applied {
+  background: rgba(22, 101, 52, 0.28);
+  border-color: #22c55e;
+}
+
+.lilith-helper-module .lhm-badge-warn,
+.lilith-helper-module .lhm-pill-warn,
+.lilith-helper-module .lhm-status-Stale,
+.lilith-helper-module .lhm-status-Skipped,
+.lilith-helper-module .lhm-status-partial {
+  background: rgba(161, 98, 7, 0.28);
+  border-color: #eab308;
+}
+
+.lilith-helper-module .lhm-badge-danger,
+.lilith-helper-module .lhm-status-Failed,
+.lilith-helper-module .lhm-status-Denied,
+.lilith-helper-module .lhm-status-Uncertain {
+  background: rgba(153, 27, 27, 0.35);
+  border-color: #ef4444;
+}
+
+/* Tables & Lists */
+.lilith-helper-module .lhm-table-wrap {
+  overflow: auto;
+  max-block-size: 24rem;
+  border: 1px solid var(--lhm-border);
+  border-radius: var(--lhm-radius);
+}
+
+.lilith-helper-module .lhm-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.lilith-helper-module .lhm-table th,
+.lilith-helper-module .lhm-table td {
+  padding: 0.4rem 0.5rem;
+  border-block-end: 1px solid var(--lhm-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.lilith-helper-module .lhm-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-bg-option, #222);
+  z-index: 1;
+}
+
+.lilith-helper-module .lhm-entity-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.lilith-helper-module .lhm-thumb {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--lhm-border);
+  flex-shrink: 0;
+}
+
+.lilith-helper-module .lhm-thumb-sm {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--lhm-border);
+  flex-shrink: 0;
+}
+
+.lilith-helper-module .lhm-thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+
+.lilith-helper-module .lhm-thumb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  border: 1px solid var(--lhm-border);
+  border-radius: var(--lhm-radius);
+  background: var(--lhm-surface);
+}
+
+.lilith-helper-module .lhm-thumb-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lilith-helper-module .lhm-thumb-lg {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.lilith-helper-module .is-excluded {
+  opacity: 0.5;
+}
+
+.lilith-helper-module .lhm-scroll-list {
+  max-block-size: 18rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.lilith-helper-module .lhm-scroll-sm {
+  max-block-size: 10rem;
+}
+
+.lilith-helper-module .lhm-list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--lhm-border);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.lilith-helper-module .lhm-list-row.selected {
+  background: rgba(122, 18, 18, 0.35);
+  border-color: var(--lhm-gold);
+}
+
+/* Feature Browser 3-column layout */
+.lilith-helper-module .lhm-fb-grid {
+  display: grid;
+  grid-template-columns: 205px 1fr 270px;
+  gap: 0.6rem;
+  min-block-size: 24rem;
+}
+
+.lilith-helper-module .lhm-fb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--lhm-border);
+  border-radius: 4px;
+}
+
+.lilith-helper-module .lhm-fb-row.selected {
+  background: rgba(122, 18, 18, 0.32);
+  border-color: var(--lhm-gold);
+}
+
+.lilith-helper-module .lhm-fb-row-main {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1;
+  min-inline-size: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  padding: 0;
+}
+
+.lilith-helper-module .lhm-fb-row-text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lilith-helper-module .lhm-enriched-desc {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-y: auto;
+  max-block-size: 16rem;
+}
+
+/* SVG Mini-Map */
+.lilith-helper-module .lhm-minimap {
+  flex-shrink: 0;
+  border-radius: var(--lhm-radius);
+}
+
+.lilith-helper-module .lhm-svg-bg {
+  fill: rgba(0, 0, 0, 0.25);
+  stroke: var(--lhm-border);
+}
+
+.lilith-helper-module .lhm-svg-dot {
+  fill: var(--lhm-accent);
+  stroke: var(--lhm-gold);
+  stroke-width: 1.5;
+}
+
+.lilith-helper-module .lhm-svg-dot.is-locked {
+  fill: var(--lhm-gold);
+  stroke: #fff;
+}
+
+.lilith-helper-module .lhm-svg-label {
+  fill: #fff;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* Misc utilities */
+.lilith-helper-module .lhm-summary-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--lhm-gold);
+  border-radius: var(--lhm-radius);
+  background: rgba(122, 18, 18, 0.16);
+}
+
+.lilith-helper-module .lhm-outcome-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-block-size: 14rem;
+  overflow-y: auto;
+  font-size: 0.82rem;
+}
+
+.lilith-helper-module .lhm-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.3rem;
+  max-block-size: 8rem;
+  overflow-y: auto;
+  margin-top: 0.4rem;
+}
+
+.lilith-helper-module .lhm-check-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lilith-helper-module .lhm-details-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.lilith-helper-module .lhm-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  opacity: 0.75;
+  gap: 0.5rem;
+}
+
+.lilith-helper-module .lhm-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.lilith-helper-module .lhm-tag-x {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.lilith-helper-module .lhm-muted {
+  opacity: 0.75;
+  font-size: 0.78rem;
+}
+
+.lilith-helper-module .lhm-block {
+  display: block;
+}
+
+.lilith-helper-module .lhm-text-left {
+  text-align: start;
+}
+
+.lilith-helper-module .lhm-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lilith-helper-module .lhm-w100 {
+  width: 100%;
+}
+
+.lilith-helper-module .lhm-m0 {
+  margin: 0;
+}
+
+.lilith-helper-module .lhm-input-sm {
+  width: 5.5rem;
+}
+
+.lilith-helper-module .lhm-select-sm {
+  width: auto;
+}
+
+.lilith-helper-module :focus-visible {
+  outline: 2px solid var(--lhm-gold);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lilith-helper-module * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

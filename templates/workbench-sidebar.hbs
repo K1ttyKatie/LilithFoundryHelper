@@ -1,0 +1,56 @@
+<aside class="lhm-sidebar" aria-label="{{localize "lilith-helper-module.Nav.AriaLabel"}}">
+  <div class="lhm-brand">
+    <i class="fa-solid fa-toolbox"></i>
+    <div>
+      <div class="lhm-brand-title">{{localize "lilith-helper-module.App.ShortTitle"}}</div>
+      <div class="lhm-brand-sub">PF2e • v{{version}}</div>
+    </div>
+  </div>
+
+  <nav class="lhm-nav-scroll">
+    {{#each navCategories}}
+      <div class="lhm-nav-group">
+        <div class="lhm-nav-group-label">{{label}}</div>
+        {{#each tools}}
+          <button
+            type="button"
+            class="lhm-nav-btn {{#if active}}active{{/if}}"
+            data-action="switchTool"
+            data-tool-id="{{id}}"
+            aria-current="{{#if active}}page{{else}}false{{/if}}"
+          >
+            <i class="{{icon}}"></i>
+            <span>{{label}}</span>
+          </button>
+        {{/each}}
+      </div>
+    {{/each}}
+
+    <div class="lhm-nav-divider"></div>
+
+    <div class="lhm-nav-group">
+      <div class="lhm-nav-group-label">{{localize "lilith-helper-module.Nav.CategorySystem"}}</div>
+      <button
+        type="button"
+        class="lhm-nav-btn {{#if isHistoryActive}}active{{/if}}"
+        data-action="switchTool"
+        data-tool-id="history"
+      >
+        <i class="fa-solid fa-clock-rotate-left"></i>
+        <span>{{localize "lilith-helper-module.Nav.History"}}</span>
+        {{#if historyCount}}
+          <span class="lhm-badge lhm-badge-accent">{{historyCount}}</span>
+        {{/if}}
+      </button>
+      <button
+        type="button"
+        class="lhm-nav-btn {{#if isPresetsActive}}active{{/if}}"
+        data-action="switchTool"
+        data-tool-id="presets"
+      >
+        <i class="fa-solid fa-sliders"></i>
+        <span>{{localize "lilith-helper-module.Nav.Presets"}}</span>
+      </button>
+    </div>
+  </nav>
+</aside>

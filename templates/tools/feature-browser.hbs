@@ -1,0 +1,230 @@
+<div class="lhm-tool-stack lhm-feature-browser">
+  <div class="lhm-card lhm-row lhm-row-between lhm-wrap">
+    <div class="lhm-row lhm-wrap">
+      <strong>Target NPCs:</strong>
+      <label class="lhm-check-inline">
+        <input type="radio" name="fbTargetMode" data-field="targetMode" value="tokens" {{#if tool.isTokensMode}}checked{{/if}} />
+        Selected NPC Tokens
+      </label>
+      <label class="lhm-check-inline">
+        <input type="radio" name="fbTargetMode" data-field="targetMode" value="folder" {{#if tool.isFolderMode}}checked{{/if}} />
+        Actor Folder
+      </label>
+      {{#if tool.isFolderMode}}
+        <select data-field="folderId">
+          {{#each tool.folders}}
+            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{pathLabel}}</option>
+          {{/each}}
+        </select>
+        <label class="lhm-check-inline">
+          <input type="checkbox" data-field="includeSubfolders" {{#if tool.includeSubfolders}}checked{{/if}} /> Subfolders
+        </label>
+      {{/if}}
+      {{#if tool.targetCount}}
+        <span class="lhm-badge lhm-badge-accent">{{tool.targetCount}} NPC(s)</span>
+      {{else}}
+        <span class="lhm-badge lhm-badge-warn">No NPC targets selected</span>
+      {{/if}}
+    </div>
+    <div class="lhm-btn-group">
+      <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="refreshTargets">Sync Targets</button>
+      <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="rebuildIndex">Rebuild Index</button>
+    </div>
+  </div>
+
+  <div class="lhm-fb-grid">
+    <aside class="lhm-card lhm-fb-filters">
+      <label class="lhm-field">
+        <span>Search</span>
+        <input type="text" data-field="filter.search" data-live-input="true" value="{{tool.filters.search}}" placeholder="Reactive Strike, Sneak..." />
+      </label>
+
+      <div class="lhm-grid-2">
+        <label class="lhm-field">
+          <span>Type</span>
+          <select data-field="filter.type">
+            <option value="all" {{#if (eq tool.filters.type "all")}}selected{{/if}}>All</option>
+            <option value="feat" {{#if (eq tool.filters.type "feat")}}selected{{/if}}>Feats</option>
+            <option value="action" {{#if (eq tool.filters.type "action")}}selected{{/if}}>Actions</option>
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Action</span>
+          <select data-field="filter.actionCost">
+            <option value="all" {{#if (eq tool.filters.actionCost "all")}}selected{{/if}}>Any</option>
+            <option value="1" {{#if (eq tool.filters.actionCost "1")}}selected{{/if}}>[1]</option>
+            <option value="2" {{#if (eq tool.filters.actionCost "2")}}selected{{/if}}>[2]</option>
+            <option value="3" {{#if (eq tool.filters.actionCost "3")}}selected{{/if}}>[3]</option>
+            <option value="reaction" {{#if (eq tool.filters.actionCost "reaction")}}selected{{/if}}>[R]</option>
+            <option value="free" {{#if (eq tool.filters.actionCost "free")}}selected{{/if}}>[F]</option>
+            <option value="passive" {{#if (eq tool.filters.actionCost "passive")}}selected{{/if}}>[P]</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="lhm-grid-2">
+        <label class="lhm-field"><span>Min Lvl</span><input type="number" data-field="filter.minLevel" min="0" max="25" value="{{tool.filters.minLevel}}" /></label>
+        <label class="lhm-field"><span>Max Lvl</span><input type="number" data-field="filter.maxLevel" min="0" max="25" value="{{tool.filters.maxLevel}}" /></label>
+      </div>
+
+      <label class="lhm-field">
+        <span>Rarity</span>
+        <select data-field="filter.rarity">
+          <option value="all" {{#if (eq tool.filters.rarity "all")}}selected{{/if}}>All</option>
+          <option value="common" {{#if (eq tool.filters.rarity "common")}}selected{{/if}}>Common</option>
+          <option value="uncommon" {{#if (eq tool.filters.rarity "uncommon")}}selected{{/if}}>Uncommon</option>
+          <option value="rare" {{#if (eq tool.filters.rarity "rare")}}selected{{/if}}>Rare</option>
+          <option value="unique" {{#if (eq tool.filters.rarity "unique")}}selected{{/if}}>Unique</option>
+        </select>
+      </label>
+
+      <label class="lhm-field">
+        <span>Traits ({{tool.filters.traitMode}})</span>
+        <div class="lhm-row">
+          <input type="text" class="lhm-flex-1" list="lhm-fb-traits" data-field="addTrait" placeholder="Add trait..." />
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="toggleTraitMode">{{tool.filters.traitMode}}</button>
+        </div>
+        <datalist id="lhm-fb-traits">
+          {{#each tool.availableTraits}}<option value="{{this}}"></option>{{/each}}
+        </datalist>
+      </label>
+
+      {{#if tool.filters.traits.length}}
+        <div class="lhm-tag-list">
+          {{#each tool.filters.traits}}
+            <span class="lhm-badge lhm-badge-accent">
+              {{this}}
+              <button type="button" class="lhm-tag-x" data-action="toolAction" data-sub-action="removeTrait" data-trait="{{this}}">&times;</button>
+            </span>
+          {{/each}}
+        </div>
+      {{/if}}
+
+      <label class="lhm-field">
+        <span>Source</span>
+        <select data-field="filter.source">
+          <option value="all">All Sources</option>
+          {{#each tool.availableSources}}
+            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <label class="lhm-check-inline">
+        <input type="checkbox" data-field="filter.onlyAutomated" {{#if tool.filters.onlyAutomated}}checked{{/if}} />
+        <span>Rule Elements Only</span>
+      </label>
+
+      <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="resetFilters">Reset Filters</button>
+    </aside>
+
+    <section class="lhm-card lhm-fb-results">
+      <div class="lhm-row lhm-row-between">
+        <span class="lhm-muted">{{tool.totalMatches}} matches{{#if tool.isCapped}} (showing 150){{/if}}</span>
+        <select data-field="filter.sortBy" class="lhm-select-sm">
+          <option value="level-asc" {{#if (eq tool.filters.sortBy "level-asc")}}selected{{/if}}>Lvl ↑</option>
+          <option value="level-desc" {{#if (eq tool.filters.sortBy "level-desc")}}selected{{/if}}>Lvl ↓</option>
+          <option value="name-asc" {{#if (eq tool.filters.sortBy "name-asc")}}selected{{/if}}>A → Z</option>
+          <option value="name-desc" {{#if (eq tool.filters.sortBy "name-desc")}}selected{{/if}}>Z → A</option>
+        </select>
+      </div>
+
+      <div class="lhm-scroll-list">
+        {{#each tool.results}}
+          <div class="lhm-fb-row {{#if selected}}selected{{/if}}">
+            <button type="button" class="lhm-fb-row-main" data-action="toolAction" data-sub-action="previewFeature" data-uuid="{{uuid}}">
+              <img class="lhm-thumb-sm" src="{{img}}" loading="lazy" alt="" />
+              <span class="lhm-fb-row-text">
+                <strong>{{#if glyph}}{{glyph}} {{/if}}{{name}}</strong>
+                <span class="lhm-muted lhm-block">{{#if isFeat}}Lvl {{level}} • {{/if}}{{categoryLabel}}{{#if hasRules}} • Auto ({{ruleCount}}){{/if}}</span>
+              </span>
+            </button>
+            <div class="lhm-btn-group">
+              <button type="button" class="lhm-btn-xs {{#if staged}}lhm-btn-accent{{/if}}" data-action="toolAction" data-sub-action="toggleStageFeature" data-uuid="{{uuid}}" title="Stage for batch add">
+                <i class="fa-solid {{#if staged}}fa-check{{else}}fa-layer-group{{/if}}"></i>
+              </button>
+              <button type="button" class="lhm-btn-xs lhm-btn-primary" data-action="toolAction" data-sub-action="quickAddFeature" data-uuid="{{uuid}}" title="Quick-Add now">
+                <i class="fa-solid fa-plus"></i>
+              </button>
+            </div>
+          </div>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="lhm-card lhm-fb-preview">
+      {{#if tool.previewMeta}}
+        <div class="lhm-row lhm-row-between">
+          <div>
+            <h3 class="lhm-m0">{{tool.previewMeta.name}}</h3>
+            <div class="lhm-muted">{{tool.previewMeta.type}}{{#if tool.previewMeta.level}} • Level {{tool.previewMeta.level}}{{/if}}</div>
+          </div>
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="openFeatureSheet" data-uuid="{{tool.previewMeta.uuid}}">Sheet</button>
+        </div>
+        {{#if tool.previewMeta.ruleCount}}
+          <div class="lhm-badge lhm-badge-ok">Automated: {{tool.previewMeta.ruleCount}} Rule(s) ({{tool.previewMeta.ruleKeys}})</div>
+        {{/if}}
+        {{#if tool.previewMeta.prereqs}}
+          <div class="lhm-muted"><strong>Prereqs:</strong> {{tool.previewMeta.prereqs}}</div>
+        {{/if}}
+        <div class="lhm-enriched-desc" data-feature-enriched-desc></div>
+      {{else}}
+        <div class="lhm-empty-state">
+          <i class="fa-solid fa-hand-pointer fa-lg"></i>
+          <p>Select a feat or ability to inspect its rules and automation.</p>
+        </div>
+      {{/if}}
+    </section>
+  </div>
+
+  <div class="lhm-card lhm-row lhm-row-between lhm-wrap">
+    <div class="lhm-row lhm-wrap">
+      <label class="lhm-check-inline">
+        <input type="checkbox" data-field="opt.convertFeatToAction" {{#if tool.importOptions.convertFeatToAction}}checked{{/if}} />
+        Convert Feat → NPC Action
+      </label>
+      <select data-field="opt.npcActionCategory" class="lhm-select-sm">
+        <option value="offensive" {{#if (eq tool.importOptions.npcActionCategory "offensive")}}selected{{/if}}>Offensive</option>
+        <option value="defensive" {{#if (eq tool.importOptions.npcActionCategory "defensive")}}selected{{/if}}>Defensive</option>
+        <option value="interaction" {{#if (eq tool.importOptions.npcActionCategory "interaction")}}selected{{/if}}>Interaction</option>
+      </select>
+      <label class="lhm-check-inline">
+        <input type="checkbox" data-field="opt.scaleClassDC" {{#if tool.importOptions.scaleClassDC}}checked{{/if}} />
+        Scale Class DC
+      </label>
+      <select data-field="opt.dcAdjustment" class="lhm-select-sm">
+        {{#each tool.dcAdjustments}}
+          <option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+        {{/each}}
+      </select>
+      <input type="number" class="lhm-input-sm" data-field="opt.customDC" value="{{tool.importOptions.customDC}}" placeholder="Custom DC" />
+      <label class="lhm-check-inline">
+        <input type="checkbox" data-field="opt.skipDuplicates" {{#if tool.importOptions.skipDuplicates}}checked{{/if}} />
+        Skip Duplicates
+      </label>
+    </div>
+
+    <div class="lhm-btn-group">
+      {{#if tool.stagedCount}}
+        <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="clearStage">Clear Queue</button>
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applyStagedFeatures" {{#if tool.isBusy}}disabled{{/if}}>
+          Add Staged ({{tool.stagedCount}})
+        </button>
+      {{else}}
+        <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="applySelectedFeature" {{#unless tool.selectedUuid}}disabled{{/unless}}>
+          Add Selected to NPC(s)
+        </button>
+      {{/if}}
+    </div>
+  </div>
+
+  {{#if tool.outcomes.length}}
+    <div class="lhm-card">
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>
