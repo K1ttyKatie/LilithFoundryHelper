@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { MODULE_ID } from "../scripts/core/constants.mjs";
 import { resolveKeybindingModifiers } from "../scripts/core/settings.mjs";
@@ -20,6 +20,21 @@ test("every TOOL_TEMPLATES entry resolves to an existing .hbs file on disk", () 
     const rel = templatePath.slice(`modules/${MODULE_ID}/`.length);
     assert.equal(existsSync(resolve(ROOT, rel)), true, `Missing template file: ${rel}`);
   }
+});
+
+test(".gitattributes anchors tools export-ignore so templates/tools is never stripped from archives", () => {
+  const gitattributes = readFileSync(resolve(ROOT, ".gitattributes"), "utf8");
+  const lines = gitattributes.split(/\r?\n/).map((l) => l.trim());
+  assert.equal(
+    lines.includes("tools export-ignore"),
+    false,
+    "Unanchored 'tools export-ignore' strips templates/tools/ from git archive exports"
+  );
+  assert.equal(
+    lines.includes("/tools export-ignore"),
+    true,
+    "Root '/tools export-ignore' should be anchored with a leading slash"
+  );
 });
 
 test("ensureToolTemplatesLoaded loads all templates and registers missing Handlebars partials", async () => {

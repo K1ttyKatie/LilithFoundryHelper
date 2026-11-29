@@ -7,12 +7,12 @@
 *.svg text eol=lf
 
 # Exclude development, test, and reference files from git archive exports
-.agents export-ignore
-Individual_Scripts export-ignore
-releases export-ignore
-tests export-ignore
-tools export-ignore
-package.json export-ignore
-.gitignore export-ignore
-.gitattributes export-ignore
-.github export-ignore
+/.agents export-ignore
+/Individual_Scripts export-ignore
+/releases export-ignore
+/tests export-ignore
+/tools export-ignore
+/package.json export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore
+/.github export-ignore
