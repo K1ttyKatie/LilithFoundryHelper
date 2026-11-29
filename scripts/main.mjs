@@ -7,7 +7,8 @@ import { MODULE_ID, MODULE_VERSION } from "./core/constants.mjs";
 import { logger } from "./core/logger.mjs";
 import { sessionRollback } from "./core/rollback.mjs";
 import { registerModuleSettings } from "./core/settings.mjs";
-import { LilithWorkbenchApp, TOOL_TEMPLATES } from "./ui/workbench-app.mjs";
+import { ensureToolTemplatesLoaded } from "./core/templates.mjs";
+import { LilithWorkbenchApp } from "./ui/workbench-app.mjs";
 
 let activeWorkbench = null;
 
@@ -29,14 +30,13 @@ export async function openWorkbench(toolId = null) {
 }
 
 Hooks.once("init", () => {
-  registerModuleSettings(LilithWorkbenchApp, () => openWorkbench());
-
-  const loader =
-    foundry.applications?.handlebars?.loadTemplates ??
-    globalThis.loadTemplates;
-  if (typeof loader === "function") {
-    loader(Object.values(TOOL_TEMPLATES));
+  try {
+    registerModuleSettings(LilithWorkbenchApp, () => openWorkbench());
+  } catch (err) {
+    logger.error("Failed to register module settings", err);
   }
+
+  ensureToolTemplatesLoaded().catch(() => {});
 
   logger.info(`Initialized v${MODULE_VERSION}`);
 });
@@ -61,19 +61,22 @@ Hooks.once("ready", () => {
 Hooks.on("getSceneControlButtons", (controls) => {
   if (!isAuthorizedGM()) return;
 
-  const toolDef = {
+  const baseToolDef = {
     name: MODULE_ID,
     title: `${MODULE_ID}.App.Title`,
     icon: "fa-solid fa-toolbox",
     button: true,
-    visible: true,
-    onChange: () => openWorkbench(),
-    onClick: () => openWorkbench()
+    visible: true
   };
 
   // Foundry v13/v14 Record format
   if (controls && !Array.isArray(controls) && controls.tokens?.tools) {
-    controls.tokens.tools[MODULE_ID] = toolDef;
+    controls.tokens.tools[MODULE_ID] = {
+      ...baseToolDef,
+      onChange: () => {
+        void openWorkbench();
+      }
+    };
     return;
   }
 
@@ -81,7 +84,12 @@ Hooks.on("getSceneControlButtons", (controls) => {
   if (Array.isArray(controls)) {
     const tokenControls = controls.find((c) => c.name === "token" || c.name === "tokens");
     if (tokenControls && Array.isArray(tokenControls.tools)) {
-      tokenControls.tools.push(toolDef);
+      tokenControls.tools.push({
+        ...baseToolDef,
+        onClick: () => {
+          void openWorkbench();
+        }
+      });
     }
   }
 });

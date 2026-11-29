@@ -7,8 +7,19 @@ import {
   MODULE_ID,
   SETTINGS
 } from "./constants.mjs";
+import { logger } from "./logger.mjs";
 
 const PRESET_SCHEMA_VERSION = 1;
+
+export function resolveKeybindingModifiers() {
+  const modKeys =
+    globalThis.foundry?.helpers?.interaction?.KeyboardManager?.MODIFIER_KEYS ??
+    globalThis.KeyboardManager?.MODIFIER_KEYS;
+  if (modKeys?.ALT && modKeys?.SHIFT) {
+    return [modKeys.ALT, modKeys.SHIFT];
+  }
+  return ["ALT", "SHIFT"];
+}
 
 export function registerModuleSettings(WorkbenchAppClass, openCallback) {
   game.settings.register(MODULE_ID, SETTINGS.ALLOW_ASSISTANT_GM, {
@@ -109,18 +120,22 @@ export function registerModuleSettings(WorkbenchAppClass, openCallback) {
     restricted: true
   });
 
-  game.keybindings.register(MODULE_ID, "openWorkbench", {
-    name: `${MODULE_ID}.Keybinding.OpenName`,
-    hint: `${MODULE_ID}.Keybinding.OpenHint`,
-    editable: [
-      { key: "KeyL", modifiers: ["Alt", "Shift"] }
-    ],
-    restricted: true,
-    onDown: () => {
-      openCallback();
-      return true;
-    }
-  });
+  try {
+    game.keybindings.register(MODULE_ID, "openWorkbench", {
+      name: `${MODULE_ID}.Keybinding.OpenName`,
+      hint: `${MODULE_ID}.Keybinding.OpenHint`,
+      editable: [
+        { key: "KeyL", modifiers: resolveKeybindingModifiers() }
+      ],
+      restricted: true,
+      onDown: () => {
+        openCallback();
+        return true;
+      }
+    });
+  } catch (err) {
+    logger.warn("Failed to register workbench keybinding", err);
+  }
 }
 
 export function getSetting(key, fallback = undefined) {

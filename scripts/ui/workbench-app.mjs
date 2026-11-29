@@ -7,6 +7,7 @@ import { getReadyScene, isAuthorizedGM } from "../core/authority.mjs";
 import { MODULE_ID, MODULE_VERSION, SETTINGS, TOOL_CATEGORIES, TOOLS } from "../core/constants.mjs";
 import { sessionRollback } from "../core/rollback.mjs";
 import { getSetting, setSetting } from "../core/settings.mjs";
+import { ensureToolTemplatesLoaded, TOOL_TEMPLATES } from "../core/templates.mjs";
 
 import { ActorSearchController } from "./controllers/actor-search-controller.mjs";
 import { FeatureBrowserController } from "./controllers/feature-browser-controller.mjs";
@@ -21,20 +22,7 @@ import { ShopController } from "./controllers/shop-controller.mjs";
 import { SpawnerController } from "./controllers/spawner-controller.mjs";
 import { StatMapperController } from "./controllers/stat-mapper-controller.mjs";
 
-export const TOOL_TEMPLATES = Object.freeze({
-  "actor-search": `modules/${MODULE_ID}/templates/tools/actor-search.hbs`,
-  "importer": `modules/${MODULE_ID}/templates/tools/importer.hbs`,
-  "stat-mapper": `modules/${MODULE_ID}/templates/tools/stat-mapper.hbs`,
-  "scaler": `modules/${MODULE_ID}/templates/tools/scaler.hbs`,
-  "feature-browser": `modules/${MODULE_ID}/templates/tools/feature-browser.hbs`,
-  "spawner": `modules/${MODULE_ID}/templates/tools/spawner.hbs`,
-  "rescue": `modules/${MODULE_ID}/templates/tools/rescue.hbs`,
-  "name-cleaner": `modules/${MODULE_ID}/templates/tools/name-cleaner.hbs`,
-  "shop": `modules/${MODULE_ID}/templates/tools/shop.hbs`,
-  "root-sorter": `modules/${MODULE_ID}/templates/tools/root-sorter.hbs`,
-  "history": `modules/${MODULE_ID}/templates/tools/history.hbs`,
-  "presets": `modules/${MODULE_ID}/templates/tools/presets.hbs`
-});
+export { TOOL_TEMPLATES };
 
 const BaseApp = foundry.applications.api.HandlebarsApplicationMixin(foundry.applications.api.ApplicationV2);
 
@@ -66,6 +54,7 @@ export class LilithWorkbenchApp extends BaseApp {
     },
     workspace: {
       template: `modules/${MODULE_ID}/templates/workbench-workspace.hbs`,
+      templates: Object.values(TOOL_TEMPLATES),
       scrollable: [".lhm-workspace-body"]
     },
     footer: {
@@ -127,6 +116,11 @@ export class LilithWorkbenchApp extends BaseApp {
   updateLiveStatus(message) {
     const el = this.element?.querySelector('[data-lhm-live-status]');
     if (el) el.textContent = message;
+  }
+
+  async _preFirstRender(context, options) {
+    await super._preFirstRender(context, options);
+    await ensureToolTemplatesLoaded();
   }
 
   async _prepareContext(options) {
