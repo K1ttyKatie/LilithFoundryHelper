@@ -59,7 +59,7 @@ export class ActorSearchController {
     }
 
     const folders = buildFolderOptions(game.folders.filter((f) => f.type === "Actor"));
-    const displayResults = this.results.slice(0, 200).map((r) => ({
+    const displayResults = this.results.map((r) => ({
       ...r,
       selected: this.selectedUuids.has(r.uuid),
       levelLabel: r.level !== null ? `Lvl ${r.level}` : "N/A"
@@ -81,7 +81,7 @@ export class ActorSearchController {
       statusMessage: this.statusMessage,
       results: displayResults,
       totalResults: this.results.length,
-      capped: this.results.length > 200,
+      capped: false,
       selectedCount: this.selectedUuids.size,
       outcomes: this.outcomes
     };
@@ -134,7 +134,7 @@ export class ActorSearchController {
         this.abortController?.abort();
         return;
       case "selectAllResults":
-        for (const r of this.results.slice(0, 200)) this.selectedUuids.add(r.uuid);
+        for (const r of this.results) this.selectedUuids.add(r.uuid);
         return app.renderWorkspace();
       case "selectNoResults":
         this.selectedUuids.clear();

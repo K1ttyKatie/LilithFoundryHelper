@@ -91,7 +91,6 @@ Every mutating tool follows a safe **Configure → Interactive Preview & Customi
 
 Configure in **Settings → Module Settings → Lilith Helper Module**:
 - **Allow Assistant GMs**: Off by default (Full GM only). Enable to allow Assistant GMs to use the Workbench.
-- **Maximum Batch Size**: Configurable safety cap (`10`–`500`, default `100`) per run.
 - **Default Folders**: Customize default folder names for Actor Search (`Pending`), Broken Token Rescue (`Restored Actors`), and Loose Root Sorter (`temp sort`).
 - **Whisper Level Scaler Summary**: Toggle automatic GM chat summary after scaling.
 - **Workbench UI Density**: Choose `Comfortable` or `Compact` layout per client.

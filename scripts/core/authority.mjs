@@ -33,24 +33,22 @@ export function getReadyScene() {
 }
 
 /**
- * Read the configured world batch limit (with safe fallback).
+ * Read the configured world batch limit.
+ * Returns Infinity (unlimited) — arbitrary batch limits are no longer imposed.
  */
 export function getBatchLimit() {
-  try {
-    const val = Number(globalThis.game?.settings?.get(MODULE_ID, SETTINGS.BATCH_LIMIT));
-    if (Number.isFinite(val) && val >= 1) return Math.min(500, Math.floor(val));
-  } catch {
-    // Setting not registered yet or running outside Foundry
-  }
-  return 100;
+  return Infinity;
 }
 
 /**
- * Validate a batch size against the configured limit.
+ * Validate a batch size. Rejects empty batches (<= 0) and only enforces an upper
+ * bound when a finite positive limit is explicitly supplied.
  */
 export function checkBatchLimit(count, limit = getBatchLimit()) {
   if (count <= 0) return { ok: false, reason: "empty", limit };
-  if (count > limit) return { ok: false, reason: "limit", limit, count };
+  if (Number.isFinite(limit) && limit > 0 && count > limit) {
+    return { ok: false, reason: "limit", limit, count };
+  }
   return { ok: true, limit, count };
 }
 

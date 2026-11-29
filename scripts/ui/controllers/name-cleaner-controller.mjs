@@ -171,7 +171,7 @@ export class NameCleanerController {
     const activeRows = this.rows.filter((r) => r.included && !r.invalid && r.newName.trim() !== r.oldName);
     const limitCheck = checkBatchLimit(activeRows.length);
     if (!limitCheck.ok) {
-      ui.notifications.warn(`Select 1 to ${limitCheck.limit} actors to rename.`);
+      ui.notifications.warn("Select at least one actor to rename.");
       return;
     }
 

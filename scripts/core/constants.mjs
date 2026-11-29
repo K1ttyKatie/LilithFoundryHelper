@@ -7,7 +7,6 @@ export const MODULE_VERSION = "0.2.0";
 
 export const SETTINGS = {
   ALLOW_ASSISTANT_GM: "allowAssistantGM",
-  BATCH_LIMIT: "batchLimit",
   DEFAULT_SEARCH_FOLDER: "defaultSearchFolder",
   DEFAULT_RESCUE_FOLDER: "defaultRescueFolder",
   DEFAULT_SORT_FOLDER: "defaultSortFolder",

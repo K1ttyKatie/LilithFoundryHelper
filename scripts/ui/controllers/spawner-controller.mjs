@@ -190,7 +190,7 @@ export class SpawnerController {
     }
     const limitCheck = checkBatchLimit(this.layout.placements.length);
     if (!limitCheck.ok) {
-      ui.notifications.warn(`Batch limit exceeded (max ${limitCheck.limit}).`);
+      ui.notifications.warn("Generate at least one token placement before spawning.");
       return;
     }
 

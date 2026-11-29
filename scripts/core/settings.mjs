@@ -31,16 +31,6 @@ export function registerModuleSettings(WorkbenchAppClass, openCallback) {
     default: false
   });
 
-  game.settings.register(MODULE_ID, SETTINGS.BATCH_LIMIT, {
-    name: `${MODULE_ID}.Settings.BatchLimit.Name`,
-    hint: `${MODULE_ID}.Settings.BatchLimit.Hint`,
-    scope: "world",
-    config: true,
-    type: Number,
-    default: 100,
-    range: { min: 10, max: 500, step: 10 }
-  });
-
   game.settings.register(MODULE_ID, SETTINGS.DEFAULT_SEARCH_FOLDER, {
     name: `${MODULE_ID}.Settings.DefaultSearchFolder.Name`,
     hint: `${MODULE_ID}.Settings.DefaultSearchFolder.Hint`,

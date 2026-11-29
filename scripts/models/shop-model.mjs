@@ -96,7 +96,7 @@ export function createShopStockRow(entry, { markupPercent = 0, randomQuantities 
  * Generate or regenerate a shop stock plan, preserving locked rows and avoiding duplicates.
  */
 export function buildShopStockPlan(candidates, config, previousRows = [], rng = Math.random) {
-  const targetCount = Math.max(1, Math.min(200, Math.floor(Number(config.itemCount) || 15)));
+  const targetCount = Math.max(1, Math.floor(Number(config.itemCount) || 15));
   const lockedRows = (previousRows ?? []).filter((r) => r.locked);
   const lockedUuids = new Set(lockedRows.map((r) => r.uuid));
 

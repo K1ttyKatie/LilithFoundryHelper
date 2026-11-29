@@ -223,7 +223,7 @@ export class RescueController {
     const toRepair = this.rows.filter((r) => r.included && r.match);
     const limitCheck = checkBatchLimit(toRepair.length);
     if (!limitCheck.ok) {
-      ui.notifications.warn(`Select 1 to ${limitCheck.limit} matched tokens to repair.`);
+      ui.notifications.warn("Select at least one matched token to repair.");
       return;
     }
 

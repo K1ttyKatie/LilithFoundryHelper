@@ -80,10 +80,6 @@
         "Name": "Allow Assistant GMs",
         "Hint": "Permit users with the Assistant GM role to open and run Lilith Helper Workbench tools."
       },
-      "BatchLimit": {
-        "Name": "Maximum Batch Size",
-        "Hint": "Safety cap on the maximum number of documents mutated in a single run (10–500)."
-      },
       "DefaultSearchFolder": {
         "Name": "Default Actor Search Import Folder",
         "Hint": "Default folder name used when importing actors from Compendium Actor Search."

@@ -99,7 +99,7 @@ export class ShopController {
     if (field === "presetId") this.presetId = target.value;
     else if (field === "minLevel") this.minLevel = Number(target.value || 0);
     else if (field === "maxLevel") this.maxLevel = Number(target.value || 0);
-    else if (field === "itemCount") this.itemCount = Math.max(1, Math.min(200, Number(target.value || 15)));
+    else if (field === "itemCount") this.itemCount = Math.max(1, Math.floor(Number(target.value) || 15));
     else if (field === "markupPercent") this.markupPercent = Number(target.value || 0);
     else if (field.startsWith("rarity.")) {
       this.rarities[field.slice(7)] = target.checked;
@@ -244,7 +244,7 @@ export class ShopController {
     const activeRows = this.rows.filter((r) => r.included);
     const limitCheck = checkBatchLimit(activeRows.length);
     if (!limitCheck.ok) {
-      ui.notifications.warn(`Include 1 to ${limitCheck.limit} items to stock.`);
+      ui.notifications.warn("Include at least one item to stock.");
       return;
     }
 

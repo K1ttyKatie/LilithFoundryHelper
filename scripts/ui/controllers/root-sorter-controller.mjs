@@ -119,7 +119,7 @@ export class RootSorterController {
     const active = this.rows.filter((r) => r.included);
     const limitCheck = checkBatchLimit(active.length);
     if (!limitCheck.ok) {
-      ui.notifications.warn(`Select 1 to ${limitCheck.limit} documents to move.`);
+      ui.notifications.warn("Select at least one document to move.");
       return;
     }
 

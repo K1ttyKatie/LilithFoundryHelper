@@ -1,11 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkBatchLimit } from "../scripts/core/authority.mjs";
+import { checkBatchLimit, getBatchLimit } from "../scripts/core/authority.mjs";
 import { runBatch, summarizeOutcomes } from "../scripts/core/batch-runner.mjs";
 import { OUTCOME_STATUS } from "../scripts/core/constants.mjs";
 import { RollbackStore } from "../scripts/core/rollback.mjs";
 
-test("checkBatchLimit enforces bounds", () => {
+test("checkBatchLimit allows unlimited batches by default and enforces explicit bounds", () => {
+  assert.equal(getBatchLimit(), Infinity);
+  assert.equal(checkBatchLimit(0).ok, false);
+  assert.equal(checkBatchLimit(0).reason, "empty");
+  assert.equal(checkBatchLimit(1000).ok, true);
   assert.equal(checkBatchLimit(0, 50).ok, false);
   assert.equal(checkBatchLimit(51, 50).ok, false);
   assert.equal(checkBatchLimit(25, 50).ok, true);
