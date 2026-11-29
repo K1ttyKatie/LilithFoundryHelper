@@ -9,8 +9,8 @@
     }
   ],
   "compatibility": {
-    "minimum": "14.371",
-    "maximum": "14"
+    "minimum": "14",
+    "verified": "14"
   },
   "relationships": {
     "systems": [
@@ -18,7 +18,7 @@
         "id": "pf2e",
         "type": "system",
         "compatibility": {
-          "minimum": "8.0.0"
+          "minimum": "7"
         }
       }
     ]
