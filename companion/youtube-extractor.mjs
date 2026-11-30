@@ -114,8 +114,17 @@ let cachedInnertube = null;
 async function getInnertube() {
   if (cachedInnertube) return cachedInnertube;
   const { Innertube } = await import("youtubei.js");
-  cachedInnertube = await Innertube.create({ retrieve_player: true });
+  // retrieve_player: false skips web player JS signature parsing (IOS client returns direct audio URLs)
+  cachedInnertube = await Innertube.create({ retrieve_player: false });
   return cachedInnertube;
+}
+
+let cachedYtdl = null;
+async function getYtdlClient() {
+  if (cachedYtdl) return cachedYtdl;
+  const { Ytdl } = await import("@distube/ytdl-core");
+  cachedYtdl = new Ytdl();
+  return cachedYtdl;
 }
 
 async function getFfmpegPath() {
@@ -129,7 +138,7 @@ async function getFfmpegPath() {
 
 async function fetchInfoViaInnertube(videoId) {
   const yt = await getInnertube();
-  const info = await yt.getBasicInfo(videoId);
+  const info = await yt.getBasicInfo(videoId, { client: "IOS" });
   const details = info?.basic_info;
   if (!details?.title) {
     throw new Error("Innertube returned empty video details");
@@ -148,22 +157,25 @@ async function fetchInfoViaInnertube(videoId) {
 }
 
 async function fetchInfoViaYtdl(canonicalUrl, videoId) {
-  const mod = await import("@distube/ytdl-core");
-  const ytdl = mod.default ?? mod;
-  const info = await ytdl.getBasicInfo(canonicalUrl);
-  const details = info?.videoDetails;
-  if (!details?.title) {
+  const ytdl = await getYtdlClient();
+  const info = await ytdl.getInfo(canonicalUrl);
+  const title = info?.title ?? info?.videoDetails?.title ?? "";
+  if (!title) {
     throw new Error("ytdl-core returned empty video details");
   }
-  const thumbs = Array.isArray(details.thumbnails) ? details.thumbnails : [];
+  const thumbs = Array.isArray(info?.thumbnails)
+    ? info.thumbnails
+    : Array.isArray(info?.videoDetails?.thumbnails)
+      ? info.videoDetails.thumbnails
+      : [];
   const bestThumb = thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
   return {
     videoId,
-    title: String(details.title).trim(),
-    author: String(details.author?.name ?? "YouTube").trim(),
-    durationSec: Number(details.lengthSeconds) || 0,
+    title: String(title).trim(),
+    author: String(info?.author?.name ?? info?.channel?.name ?? info?.videoDetails?.author?.name ?? "YouTube").trim(),
+    durationSec: Number(info?.duration ?? info?.lengthSeconds ?? info?.videoDetails?.lengthSeconds) || 0,
     thumbnailUrl: bestThumb,
-    suggestedFilename: sanitizeMp3Filename(details.title, videoId),
+    suggestedFilename: sanitizeMp3Filename(title, videoId),
     extractor: "ytdl-core"
   };
 }
@@ -194,24 +206,28 @@ export async function getVideoInfo(rawUrl) {
   );
 }
 
-async function openAudioStreamViaInnertube(videoId) {
+async function openAudioStreamViaInnertube(videoId, signal) {
   const yt = await getInnertube();
-  const webStream = await yt.download(videoId, {
-    type: "audio",
-    quality: "best",
-    format: "any"
-  });
-  return Readable.fromWeb(webStream);
+  const info = await yt.getBasicInfo(videoId, { client: "IOS" });
+  const format = info.chooseFormat({ type: "audio", quality: "best" });
+  const url = format?.url;
+  if (!url) {
+    throw new Error("IOS client did not return a direct audio stream URL");
+  }
+  const res = await fetch(url, { signal });
+  if (!res.ok || !res.body) {
+    throw new Error(`Audio stream HTTP ${res.status}`);
+  }
+  return Readable.fromWeb(res.body);
 }
 
 async function openAudioStreamViaYtdl(canonicalUrl) {
-  const mod = await import("@distube/ytdl-core");
-  const ytdl = mod.default ?? mod;
-  return ytdl(canonicalUrl, {
-    filter: "audioonly",
-    quality: "highestaudio",
-    highWaterMark: 1 << 24
-  });
+  const ytdl = await getYtdlClient();
+  const stream = await ytdl.download(canonicalUrl, { quality: "highestaudio" });
+  if (stream && typeof stream.getReader === "function") {
+    return Readable.fromWeb(stream);
+  }
+  return stream;
 }
 
 function transcodeStreamToMp3File(inputStream, outputPath, { ffmpegPath, bitrateKbps, signal, timeoutMs }) {
@@ -341,7 +357,7 @@ export async function convertYouTubeToMp3({
   try {
     const attemptErrors = [];
     const strategies = [
-      { name: "youtubei.js", open: () => openAudioStreamViaInnertube(videoId) },
+      { name: "youtubei.js", open: () => openAudioStreamViaInnertube(videoId, signal) },
       { name: "ytdl-core", open: () => openAudioStreamViaYtdl(canonicalUrl) }
     ];
 

@@ -12,8 +12,8 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "@distube/ytdl-core": "^4.16.12",
+    "@distube/ytdl-core": "^5.2.1",
     "ffmpeg-static": "^5.2.0",
-    "youtubei.js": "^13.4.0"
+    "youtubei.js": "^18.3.0"
   }
 }
