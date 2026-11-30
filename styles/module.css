@@ -805,6 +805,94 @@
   color: var(--lhm-gold);
 }
 
+/* PF2e Spellbook Generator */
+.lilith-helper-module .lhm-sb-title-input {
+  width: 100%;
+  font-weight: 700;
+  font-size: 0.96rem;
+  margin-bottom: 0.35rem;
+}
+
+.lilith-helper-module .lhm-sb-meta-pills {
+  gap: 0.35rem;
+}
+
+.lilith-helper-module .lhm-sb-check-pad {
+  padding-top: 0.35rem;
+}
+
+.lilith-helper-module .lhm-sb-picker-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.lilith-helper-module .lhm-sb-match-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.4rem;
+  max-block-size: 11rem;
+  overflow-y: auto;
+}
+
+.lilith-helper-module .lhm-sb-match-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--lhm-border);
+  border-radius: 4px;
+  background: var(--lhm-surface);
+  min-inline-size: 0;
+}
+
+.lilith-helper-module .lhm-sb-match-info {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1;
+  min-inline-size: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.lilith-helper-module .lhm-sb-link-btn {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.lilith-helper-module .lhm-sb-link-btn:hover {
+  text-decoration: underline;
+  color: var(--lhm-gold);
+}
+
+.lilith-helper-module .lhm-sb-deliver-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 0.6rem;
+}
+
+.lilith-helper-module .lhm-sb-deliver-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--lhm-border);
+  border-radius: var(--lhm-radius);
+  background: var(--lhm-surface);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lilith-helper-module * {
     transition: none !important;

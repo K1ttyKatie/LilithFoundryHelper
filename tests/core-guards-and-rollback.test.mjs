@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { checkBatchLimit, getBatchLimit } from "../scripts/core/authority.mjs";
 import { runBatch, summarizeOutcomes } from "../scripts/core/batch-runner.mjs";
 import { OUTCOME_STATUS } from "../scripts/core/constants.mjs";
-import { RollbackStore } from "../scripts/core/rollback.mjs";
+import { createFoundryRollbackAdapter, RollbackStore } from "../scripts/core/rollback.mjs";
 
 test("checkBatchLimit allows unlimited batches by default and enforces explicit bounds", () => {
   assert.equal(getBatchLimit(), Infinity);
@@ -65,4 +65,32 @@ test("RollbackStore enforces history cap and executes undo in reverse order", as
   assert.deepEqual(executed, ["second", "first"]);
   assert.equal(entry.status, "rolled-back");
   await assert.rejects(() => store.undo("r2"));
+});
+
+test("createFoundryRollbackAdapter handles deleteItems for created World Items", async () => {
+  const prevGame = globalThis.game;
+  const prevItem = globalThis.Item;
+  const deletedBatches = [];
+
+  globalThis.game = {
+    items: new Map([["item-1", { id: "item-1" }]])
+  };
+  globalThis.Item = {
+    async deleteDocuments(ids) {
+      deletedBatches.push(ids);
+    }
+  };
+
+  try {
+    const adapter = createFoundryRollbackAdapter();
+    const res = await adapter.execute({ kind: "deleteItems", ids: ["item-1", "item-missing"] });
+    assert.equal(res.status, OUTCOME_STATUS.APPLIED);
+    assert.deepEqual(deletedBatches, [["item-1"]]);
+
+    const skip = await adapter.execute({ kind: "deleteItems", ids: ["item-missing"] });
+    assert.equal(skip.status, OUTCOME_STATUS.SKIPPED);
+  } finally {
+    globalThis.game = prevGame;
+    globalThis.Item = prevItem;
+  }
 });

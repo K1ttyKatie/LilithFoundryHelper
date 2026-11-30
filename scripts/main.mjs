@@ -52,10 +52,19 @@ Hooks.once("ready", () => {
     });
   }
 
-  // Keep compendium feature cache fresh if world items change
-  Hooks.on("createItem", () => compendiumCache.invalidate("features"));
-  Hooks.on("deleteItem", () => compendiumCache.invalidate("features"));
-  Hooks.on("updateItem", () => compendiumCache.invalidate("features"));
+  // Keep compendium feature & spell caches fresh if world items change
+  Hooks.on("createItem", () => {
+    compendiumCache.invalidate("features");
+    compendiumCache.invalidate("spells");
+  });
+  Hooks.on("deleteItem", () => {
+    compendiumCache.invalidate("features");
+    compendiumCache.invalidate("spells");
+  });
+  Hooks.on("updateItem", () => {
+    compendiumCache.invalidate("features");
+    compendiumCache.invalidate("spells");
+  });
 });
 
 Hooks.on("getSceneControlButtons", (controls) => {

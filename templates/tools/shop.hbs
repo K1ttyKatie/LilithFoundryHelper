@@ -43,6 +43,9 @@
       </div>
 
       <div class="lhm-actions-end">
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="openSpellbookGenerator">
+          <i class="fa-solid fa-book-open"></i> Generate Spellbook
+        </button>
         <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="generatePreview" {{#unless tool.hasToken}}disabled{{/unless}}>
           <i class="fa-solid fa-dice"></i> Roll &amp; Preview Stock
         </button>
@@ -56,6 +59,9 @@
         <strong>{{tool.summary.activeCount}}</strong> items • <strong>{{tool.summary.lockedCount}}</strong> locked • Est. Value: <strong>{{tool.summary.totalValueLabel}}</strong>
       </div>
       <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="openSpellbookGenerator">
+          <i class="fa-solid fa-book-open"></i> + Spellbook
+        </button>
         <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="rerollAll">
           <i class="fa-solid fa-shuffle"></i> Re-roll Unlocked
         </button>

@@ -3,7 +3,7 @@
  */
 
 export const MODULE_ID = "lilith-helper-module";
-export const MODULE_VERSION = "0.3.0";
+export const MODULE_VERSION = "0.4.0";
 
 export const SETTINGS = {
   ALLOW_ASSISTANT_GM: "allowAssistantGM",
@@ -91,6 +91,13 @@ export const TOOLS = [
     icon: "fa-solid fa-store",
     labelKey: "lilith-helper-module.Tools.Shop.Title",
     shortDescKey: "lilith-helper-module.Tools.Shop.ShortDesc"
+  },
+  {
+    id: "spellbook",
+    category: "world",
+    icon: "fa-solid fa-book-open",
+    labelKey: "lilith-helper-module.Tools.Spellbook.Title",
+    shortDescKey: "lilith-helper-module.Tools.Spellbook.ShortDesc"
   },
   {
     id: "root-sorter",
@@ -286,3 +293,73 @@ export const OUTCOME_STATUS = Object.freeze({
   FAILED: "Failed",
   UNCERTAIN: "Uncertain"
 });
+
+/** Official PF2e Blank Spellbook base price (1 gp = 100 cp) and capacity (100 spells) */
+export const PF2E_SPELLBOOK_BASE_CP = 100;
+export const PF2E_SPELLBOOK_CAPACITY = 100;
+
+/**
+ * Official PF2e Player Core / Core Rulebook Table 4-3 (Learn a Spell) material costs & DCs,
+ * paired with equivalent Scroll prices and derived item levels per spell rank (0 = Cantrip, 1-10 = Rank).
+ */
+export const PF2E_LEARN_SPELL_TABLE = Object.freeze({
+  "0":  { rank: 0,  label: "Cantrip", learnCp: 200,    scrollCp: 200,    dc: 15, itemLevel: 0  },
+  "1":  { rank: 1,  label: "Rank 1",  learnCp: 200,    scrollCp: 400,    dc: 15, itemLevel: 1  },
+  "2":  { rank: 2,  label: "Rank 2",  learnCp: 600,    scrollCp: 1200,   dc: 18, itemLevel: 3  },
+  "3":  { rank: 3,  label: "Rank 3",  learnCp: 1600,   scrollCp: 3000,   dc: 20, itemLevel: 5  },
+  "4":  { rank: 4,  label: "Rank 4",  learnCp: 3600,   scrollCp: 7000,   dc: 23, itemLevel: 7  },
+  "5":  { rank: 5,  label: "Rank 5",  learnCp: 7000,   scrollCp: 15000,  dc: 26, itemLevel: 9  },
+  "6":  { rank: 6,  label: "Rank 6",  learnCp: 14000,  scrollCp: 30000,  dc: 28, itemLevel: 11 },
+  "7":  { rank: 7,  label: "Rank 7",  learnCp: 30000,  scrollCp: 60000,  dc: 31, itemLevel: 13 },
+  "8":  { rank: 8,  label: "Rank 8",  learnCp: 65000,  scrollCp: 130000, dc: 34, itemLevel: 15 },
+  "9":  { rank: 9,  label: "Rank 9",  learnCp: 150000, scrollCp: 300000, dc: 36, itemLevel: 17 },
+  "10": { rank: 10, label: "Rank 10", learnCp: 700000, scrollCp: 800000, dc: 41, itemLevel: 19 }
+});
+
+export const SPELL_TRADITIONS = Object.freeze([
+  { id: "any",    label: "All Traditions" },
+  { id: "arcane", label: "Arcane" },
+  { id: "divine", label: "Divine" },
+  { id: "occult", label: "Occult" },
+  { id: "primal", label: "Primal" }
+]);
+
+export const SPELLBOOK_PRICING_MODES = Object.freeze([
+  { id: "learn-full",  label: "Standard (1 gp + 100% Learn-a-Spell Cost)" },
+  { id: "loot-half",   label: "Used / Loot Resale (1 gp + 50% Learn-a-Spell)" },
+  { id: "scroll-half", label: "Arcane Shop (1 gp + 50% Equivalent Scroll Value)" },
+  { id: "custom",      label: "Manual Price Override" }
+]);
+
+export const SPELLBOOK_RARITY_MULTIPLIERS = Object.freeze({
+  common: 1,
+  uncommon: 1.25,
+  rare: 1.5,
+  unique: 2.0
+});
+
+export const SPELLBOOK_CATEGORIES = Object.freeze([
+  { id: "all",         label: "Any Category (No Theme Restriction)", traits: [] },
+  { id: "elemental",   label: "Elemental (Fire, Cold, Acid, Air, Earth, Water)", traits: ["fire", "cold", "electricity", "acid", "air", "earth", "water", "wood", "metal"] },
+  { id: "fire",        label: "Pyromancy & Light (Fire, Light)", traits: ["fire", "light"] },
+  { id: "cold",        label: "Cryomancy & Frost (Cold, Water)", traits: ["cold", "water"] },
+  { id: "electricity", label: "Storm & Tempest (Electricity, Air, Sonic)", traits: ["electricity", "air", "sonic"] },
+  { id: "healing",     label: "Healing & Vitality (Healing, Vitality)", traits: ["healing", "vitality", "positive"] },
+  { id: "necromancy",  label: "Necromancy & Void (Death, Void, Curse)", traits: ["death", "void", "negative", "undead", "necromancy", "curse"] },
+  { id: "illusion",    label: "Illusion & Shadow (Illusion, Shadow, Darkness)", traits: ["illusion", "shadow", "darkness", "visual", "auditory"] },
+  { id: "mental",      label: "Enchantment & Mind (Mental, Emotion, Fear)", traits: ["mental", "emotion", "fear", "linguistic", "enchantment"] },
+  { id: "divination",  label: "Divination & Detection (Detection, Scrying)", traits: ["detection", "scrying", "prediction", "revelation", "divination"] },
+  { id: "protection",  label: "Wards & Abjuration (Force, Sanctification, Light)", traits: ["force", "light", "sanctification", "abjuration", "consecration", "holy"] },
+  { id: "movement",    label: "Teleportation & Mobility (Teleportation, Move)", traits: ["teleportation", "move", "air", "extraplanar"] },
+  { id: "summoning",   label: "Summoning & Morph (Summon, Morph, Polymorph)", traits: ["summon", "incarnate", "morph", "polymorph", "conjuration", "plant", "fungus"] },
+  { id: "attack",      label: "Combat & Direct Damage (Attack, Force, Elemental)", traits: ["attack", "force", "sonic", "fire", "cold", "electricity", "acid", "poison"] },
+  { id: "utility",     label: "Utility & Exploration (Non-Attack)", traits: [], excludeTraits: ["attack"] }
+]);
+
+export const SPELLBOOK_ICONS = Object.freeze([
+  { id: "spellbook", label: "Standard Spellbook", img: "systems/pf2e/icons/equipment/adventuring-gear/spellbook.webp" },
+  { id: "grimoire",  label: "Arcane Grimoire",    img: "systems/pf2e/icons/equipment/held-items/endless-grimoire.webp" },
+  { id: "formula",   label: "Leather Codex",      img: "systems/pf2e/icons/equipment/adventuring-gear/formula-book-blank.webp" },
+  { id: "journal",   label: "Scholar's Tome",     img: "icons/sundries/books/book-embossed-bound-brown.webp" },
+  { id: "arcane",    label: "Mystic Tome",        img: "icons/sundries/books/book-symbol-purple.webp" }
+]);

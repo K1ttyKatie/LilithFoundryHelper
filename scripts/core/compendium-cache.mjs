@@ -12,12 +12,14 @@ class CompendiumCache {
     this.actorNpcs = null;
     this.shopItems = null;
     this.features = null;
+    this.spells = null;
   }
 
   invalidate(bucket = "all") {
     if (bucket === "all" || bucket === "actors") this.actorNpcs = null;
     if (bucket === "all" || bucket === "shop") this.shopItems = null;
     if (bucket === "all" || bucket === "features") this.features = null;
+    if (bucket === "all" || bucket === "spells") this.spells = null;
   }
 
   /**
@@ -205,6 +207,95 @@ class CompendiumCache {
 
     this.features = indexed;
     return indexed;
+  }
+
+  /**
+   * Load all World + Compendium PF2e Spells for Spellbook Generation and manual spell picking.
+   */
+  async getSpells({ force = false, signal = null } = {}) {
+    if (!force && this.spells) return this.spells;
+
+    const normalizeSpell = (raw, uuid, sourceId, sourceLabel) => {
+      const sys = raw.system ?? {};
+      const traits = Array.isArray(sys.traits?.value)
+        ? sys.traits.value.map((t) => String(t).toLowerCase())
+        : [];
+      const traditions = Array.isArray(sys.traits?.traditions)
+        ? sys.traits.traditions.map((t) => String(t).toLowerCase())
+        : [];
+      const isCantrip = traits.includes("cantrip");
+      const isFocus = traits.includes("focus");
+      const isRitual = Boolean(sys.ritual) || traits.includes("ritual");
+      const rawLevel = Number(sys.level?.value ?? 1);
+      const rank = isCantrip
+        ? 0
+        : Math.min(10, Math.max(1, Number.isFinite(rawLevel) ? Math.round(rawLevel) : 1));
+
+      return {
+        uuid,
+        name: raw.name,
+        img: raw.img || "icons/svg/book.svg",
+        rank,
+        isCantrip,
+        isFocus,
+        isRitual,
+        traditions,
+        traits,
+        rarity: String(sys.traits?.rarity || "common").toLowerCase(),
+        castTime: String(sys.time?.value ?? ""),
+        sourceId,
+        sourceLabel
+      };
+    };
+
+    const seen = new Set();
+    const spells = [];
+
+    for (const item of game.items ?? []) {
+      if (item.type !== "spell") continue;
+      if (seen.has(item.uuid)) continue;
+      seen.add(item.uuid);
+      spells.push(normalizeSpell(item, item.uuid, "world", "World Items"));
+    }
+
+    const itemPacks = game.packs.filter((p) => p.documentName === "Item");
+    const packResults = await Promise.all(
+      itemPacks.map(async (pack) => {
+        if (signal?.aborted) return null;
+        const index = await pack.getIndex({
+          fields: [
+            "name",
+            "img",
+            "type",
+            "system.level.value",
+            "system.traits.value",
+            "system.traits.traditions",
+            "system.traits.rarity",
+            "system.ritual",
+            "system.time.value"
+          ]
+        });
+        return { pack, index };
+      })
+    );
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+
+    for (const row of packResults) {
+      if (!row) continue;
+      const { pack, index } = row;
+      const sourceLabel = pack.title || pack.metadata.label;
+      for (const entry of index) {
+        if (entry.type !== "spell") continue;
+        const uuid = entry.uuid || `Compendium.${pack.collection}.Item.${entry._id}`;
+        if (seen.has(uuid)) continue;
+        seen.add(uuid);
+        spells.push(normalizeSpell(entry, uuid, pack.collection, sourceLabel));
+      }
+    }
+
+    spells.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+    this.spells = spells;
+    return spells;
   }
 }
 

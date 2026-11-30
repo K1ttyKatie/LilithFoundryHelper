@@ -62,6 +62,10 @@
         "Title": "Dynamic Shop Generator",
         "ShortDesc": "Generate PF2e merchant inventories with lock/pin, re-roll, inline price/qty edits, and safe Merchant conversion."
       },
+      "Spellbook": {
+        "Title": "PF2e Spellbook Generator",
+        "ShortDesc": "Generate and price PF2e spellbooks by rank, tradition, and category, add manual compendium spells, and send to NPCs, shops, or chat."
+      },
       "RootSorter": {
         "Title": "Loose Root Sorter",
         "ShortDesc": "Preview and move unfoldered root Actors, Items, Scenes, Journals, or Macros into a folder."

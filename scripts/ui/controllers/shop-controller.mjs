@@ -49,6 +49,36 @@ export class ShopController {
     return new Set(Object.entries(this.rarities).filter(([, on]) => on).map(([k]) => k));
   }
 
+  /**
+   * Inject a freshly generated custom item (such as a Spellbook) as a locked stock row in the shop preview.
+   */
+  addCustomStockItem(itemData, finalCp) {
+    const safeCp = Math.max(1, Math.round(Number(finalCp) || 100));
+    const syntheticId = `custom-item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const row = {
+      uuid: syntheticId,
+      name: itemData.name,
+      img: itemData.img || "icons/svg/item-bag.svg",
+      type: itemData.type || "equipment",
+      level: Number(itemData.system?.level?.value ?? 0),
+      rarity: itemData.system?.traits?.rarity || "common",
+      baseCp: safeCp,
+      finalCp: safeCp,
+      pricePer: 1,
+      quantity: 1,
+      locked: true,
+      included: true,
+      isCustom: true,
+      customItemData: itemData,
+      basePriceLabel: formatCopperPrice(safeCp),
+      finalPriceLabel: formatCopperPrice(safeCp)
+    };
+    this.rows = [...this.rows, row];
+    this.stage = "preview";
+    this.statusMessage = `Added "${row.name}" (${row.finalPriceLabel}) to shop stock preview as a pinned item.`;
+    return row;
+  }
+
   getContext() {
     const token = this._getSelectedToken();
     const actor = token?.actor ?? null;
@@ -171,6 +201,8 @@ export class ShopController {
         return app.renderWorkspace();
       case "applyShop":
         return this._applyShop(app);
+      case "openSpellbookGenerator":
+        return app.selectTool("spellbook");
       case "resetShop":
         this.stage = "configure";
         this.rows = [];
@@ -312,18 +344,25 @@ export class ShopController {
         if (idsToDelete.length) await actor.deleteEmbeddedDocuments("Item", idsToDelete);
       }
 
-      const fetched = await Promise.all(activeRows.map((r) => foundry.utils.fromUuid(r.uuid).catch(() => null)));
+      const fetched = await Promise.all(
+        activeRows.map((r) => (r.customItemData ? Promise.resolve(null) : foundry.utils.fromUuid(r.uuid).catch(() => null)))
+      );
       const itemsToCreate = [];
       const outcomes = [];
 
       for (let i = 0; i < activeRows.length; i++) {
         const row = activeRows[i];
-        const doc = fetched[i];
-        if (!doc) {
-          outcomes.push({ label: row.name, status: OUTCOME_STATUS.STALE, detail: "Compendium item not found" });
-          continue;
+        let itemData = null;
+        if (row.customItemData) {
+          itemData = foundry.utils.deepClone(row.customItemData);
+        } else {
+          const doc = fetched[i];
+          if (!doc) {
+            outcomes.push({ label: row.name, status: OUTCOME_STATUS.STALE, detail: "Compendium item not found" });
+            continue;
+          }
+          itemData = doc.toObject();
         }
-        const itemData = doc.toObject();
         delete itemData._id;
         foundry.utils.setProperty(itemData, "system.price.value", copperToPriceObject(row.finalCp));
         foundry.utils.setProperty(itemData, "system.quantity", row.quantity);

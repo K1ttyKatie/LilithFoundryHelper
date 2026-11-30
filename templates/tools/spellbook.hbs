@@ -1,0 +1,409 @@
+<div class="lhm-tool-stack lhm-spellbook">
+  {{#if tool.isConfigure}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between lhm-wrap">
+        <div class="lhm-row lhm-wrap">
+          <span class="lhm-badge lhm-badge-accent"><i class="fa-solid fa-book-open"></i> {{tool.totalIndexedSpells}} PF2e Spells Indexed</span>
+          <span class="lhm-badge">Caster Range: {{tool.casterLevelRange}}</span>
+        </div>
+        <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="rebuildSpellIndex" {{#if tool.isBusy}}disabled{{/if}}>
+          <i class="fa-solid fa-rotate"></i> Rebuild Spell Index
+        </button>
+      </div>
+
+      <div class="lhm-grid-2">
+        <label class="lhm-field">
+          <span>Spellbook Name (Optional — Auto-generated if blank)</span>
+          <input type="text" data-field="title" value="{{tool.title}}" placeholder="{{tool.effectiveTitle}}" />
+        </label>
+        <label class="lhm-field">
+          <span>Book Icon</span>
+          <select data-field="icon">
+            {{#each tool.iconOptions}}
+              <option value="{{img}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+
+      <div class="lhm-grid-4">
+        <label class="lhm-field">
+          <span>Min Spell Rank</span>
+          <select data-field="minRank">
+            {{#each tool.rankOptions}}
+              <option value="{{value}}" {{#if isMinSelected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Max Spell Rank</span>
+          <select data-field="maxRank">
+            {{#each tool.rankOptions}}
+              <option value="{{value}}" {{#if isMaxSelected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Spell Count (1–100)</span>
+          <input type="number" data-field="spellCount" min="1" max="100" value="{{tool.spellCount}}" />
+        </label>
+        <label class="lhm-field">
+          <span>Rank Distribution</span>
+          <select data-field="distribution">
+            {{#each tool.distributionOptions}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+
+      <div class="lhm-grid-3">
+        <label class="lhm-field">
+          <span>Tradition (Optional)</span>
+          <select data-field="tradition">
+            {{#each tool.traditionOptions}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Spell Category / Theme (Optional)</span>
+          <select data-field="category">
+            {{#each tool.categoryOptions}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Exact Trait Filter (Optional)</span>
+          <input type="text" list="lhm-sb-traits" data-field="customTrait" value="{{tool.customTrait}}" placeholder="e.g. fire, mental, teleportation..." />
+          <datalist id="lhm-sb-traits">
+            {{#each tool.availableTraits}}<option value="{{this}}"></option>{{/each}}
+          </datalist>
+        </label>
+      </div>
+
+      <div class="lhm-row lhm-wrap">
+        <strong>Allowed Rarities:</strong>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rarity.common" {{#if tool.rarities.common}}checked{{/if}} /> Common</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rarity.uncommon" {{#if tool.rarities.uncommon}}checked{{/if}} /> Uncommon</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rarity.rare" {{#if tool.rarities.rare}}checked{{/if}} /> Rare</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="rarity.unique" {{#if tool.rarities.unique}}checked{{/if}} /> Unique</label>
+        <span class="lhm-muted">|</span>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="includeFocus" {{#if tool.includeFocus}}checked{{/if}} /> Include Focus Spells</label>
+        <label class="lhm-check-inline"><input type="checkbox" data-field="includeRituals" {{#if tool.includeRituals}}checked{{/if}} /> Include Rituals</label>
+      </div>
+    </div>
+
+    <div class="lhm-card">
+      <div class="lhm-grid-3">
+        <label class="lhm-field">
+          <span>PF2e Pricing Model</span>
+          <select data-field="pricingMode">
+            {{#each tool.pricingModeOptions}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Markup / Discount %</span>
+          <input type="number" data-field="markupPercent" min="-90" max="500" value="{{tool.markupPercent}}" />
+        </label>
+        <label class="lhm-field">
+          <span>Manual Price Override (gp, optional)</span>
+          <input type="number" data-field="manualPriceGp" min="0" step="0.1" value="{{tool.manualPriceGp}}" placeholder="Auto-priced from spells" />
+        </label>
+      </div>
+
+      <div class="lhm-row lhm-row-between lhm-wrap">
+        <label class="lhm-check-inline">
+          <input type="checkbox" data-field="applyRaritySurcharge" {{#if tool.applyRaritySurcharge}}checked{{/if}} />
+          Apply Rarity Surcharge (+25% Uncommon / +50% Rare / +100% Unique)
+        </label>
+        <div class="lhm-btn-group">
+          <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="startBlankManual" {{#if tool.isBusy}}disabled{{/if}}>
+            <i class="fa-solid fa-pen-to-square"></i> Start Blank (Manual)
+          </button>
+          <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="generatePreview" {{#if tool.isBusy}}disabled{{/if}}>
+            <i class="fa-solid fa-dice"></i> Roll &amp; Preview Spellbook
+          </button>
+        </div>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isPreview}}
+    <div class="lhm-card">
+      <div class="lhm-summary-banner lhm-row-between lhm-wrap">
+        <div class="lhm-entity-cell lhm-flex-1">
+          <img class="lhm-thumb" src="{{tool.icon}}" alt="" />
+          <div class="lhm-flex-1">
+            <input type="text" class="lhm-sb-title-input" data-field="title" value="{{tool.title}}" placeholder="{{tool.effectiveTitle}}" aria-label="Spellbook Name" />
+            <div class="lhm-row lhm-wrap lhm-sb-meta-pills">
+              <span class="lhm-badge {{#if tool.summary.overCapacity}}lhm-badge-warn{{else}}lhm-badge-accent{{/if}}">
+                {{tool.summary.activeCount}} / {{tool.summary.capacity}} Spells
+              </span>
+              <span class="lhm-badge">Item Lvl {{tool.summary.derivedLevel}}</span>
+              <span class="lhm-badge">{{tool.summary.derivedRarity}}</span>
+              <span class="lhm-badge lhm-badge-ok">
+                <i class="fa-solid fa-coins"></i> {{tool.summary.finalTotalLabel}}
+              </span>
+              <span class="lhm-muted">
+                (Book {{tool.summary.baseBookLabel}} + Spells {{tool.summary.spellsSubtotalLabel}})
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="lhm-btn-group">
+          <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="rerollAll" {{#if tool.isBusy}}disabled{{/if}}>
+            <i class="fa-solid fa-shuffle"></i> Re-roll Unlocked
+          </button>
+          <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="backToConfigure">Back</button>
+        </div>
+      </div>
+
+      <div class="lhm-grid-4">
+        <label class="lhm-field">
+          <span>Pricing Model</span>
+          <select data-field="pricingMode">
+            {{#each tool.pricingModeOptions}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field">
+          <span>Markup %</span>
+          <input type="number" data-field="markupPercent" min="-90" max="500" value="{{tool.markupPercent}}" />
+        </label>
+        <label class="lhm-field">
+          <span>Override Total (gp)</span>
+          <input type="number" data-field="manualPriceGp" min="0" step="0.1" value="{{tool.manualPriceGp}}" placeholder="{{tool.summary.computedTotalLabel}}" />
+        </label>
+        <div class="lhm-field">
+          <span>Rarity Pricing</span>
+          <label class="lhm-check-inline lhm-sb-check-pad">
+            <input type="checkbox" data-field="applyRaritySurcharge" {{#if tool.applyRaritySurcharge}}checked{{/if}} />
+            Rarity Surcharge
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between lhm-wrap">
+        <strong><i class="fa-solid fa-magnifying-glass-plus"></i> Add Manual Spells from Compendium ({{tool.totalIndexedSpells}} total)</strong>
+        {{#if tool.summary.rankBreakdown.length}}
+          <div class="lhm-row lhm-wrap">
+            {{#each tool.summary.rankBreakdown}}
+              <span class="lhm-badge">{{label}}: {{count}}</span>
+            {{/each}}
+          </div>
+        {{/if}}
+      </div>
+      <div class="lhm-sb-picker-bar">
+        <input
+          type="text"
+          class="lhm-flex-1"
+          data-field="manualSearch"
+          data-live-input="true"
+          value="{{tool.manualSearch}}"
+          placeholder="Search any PF2e spell by name or trait (e.g. Fireball, Haste, Heal)..."
+        />
+        <select data-field="manualRank" class="lhm-select-sm" aria-label="Filter manual spells by rank">
+          <option value="all" {{#if (eq tool.manualRank "all")}}selected{{/if}}>Any Rank</option>
+          {{#each tool.rankOptions}}
+            <option value="{{value}}" {{#if isManualSelected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+        <select data-field="manualTradition" class="lhm-select-sm" aria-label="Filter manual spells by tradition">
+          <option value="all" {{#if (eq tool.manualTradition "all")}}selected{{/if}}>Any Tradition</option>
+          {{#each tool.traditionOptions}}
+            {{#unless (eq id "any")}}
+              <option value="{{id}}" {{#if isManualSelected}}selected{{/if}}>{{label}}</option>
+            {{/unless}}
+          {{/each}}
+        </select>
+      </div>
+      {{#if tool.manualMatches.length}}
+        <div class="lhm-sb-match-grid">
+          {{#each tool.manualMatches}}
+            <div class="lhm-sb-match-chip">
+              <button type="button" class="lhm-btn-xs lhm-btn-primary" data-action="toolAction" data-sub-action="addManualSpell" data-uuid="{{uuid}}" title="Add &amp; Pin to Spellbook">
+                <i class="fa-solid fa-plus"></i>
+              </button>
+              <button type="button" class="lhm-sb-match-info" data-action="toolAction" data-sub-action="openSpellSheet" data-uuid="{{uuid}}" title="Inspect spell sheet">
+                <img class="lhm-thumb-sm" src="{{img}}" loading="lazy" alt="" />
+                <span class="lhm-truncate">
+                  <strong>{{name}}</strong>
+                  <span class="lhm-muted lhm-block">{{rankLabel}} • {{traditionsLabel}} • {{unitPriceLabel}}</span>
+                </span>
+              </button>
+            </div>
+          {{/each}}
+        </div>
+      {{/if}}
+    </div>
+
+    {{#if tool.rows.length}}
+      <div class="lhm-table-wrap">
+        <table class="lhm-table">
+          <thead>
+            <tr>
+              <th style="width:30px;"></th>
+              <th>Spell</th>
+              <th style="width:82px;">Rank</th>
+              <th style="width:58px;">DC</th>
+              <th style="width:105px;">Cost (cp)</th>
+              <th style="width:86px;">Formatted</th>
+              <th style="width:112px;">Controls</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each tool.rows}}
+              <tr class="{{#unless included}}is-excluded{{/unless}}">
+                <td><input type="checkbox" data-field="rowIncluded" data-uuid="{{uuid}}" {{#if included}}checked{{/if}} /></td>
+                <td>
+                  <div class="lhm-entity-cell">
+                    <img class="lhm-thumb-sm" src="{{img}}" loading="lazy" alt="" />
+                    <div class="lhm-flex-1 lhm-truncate">
+                      <button type="button" class="lhm-sb-link-btn" data-action="toolAction" data-sub-action="openSpellSheet" data-uuid="{{uuid}}" title="Open PF2e spell sheet">
+                        <strong>{{name}}</strong>
+                      </button>
+                      <div class="lhm-muted">{{traditionsLabel}} • {{rarity}}{{#if manual}} • Manual{{/if}}</div>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="lhm-badge">{{rankLabel}}</span></td>
+                <td>{{learnDc}}</td>
+                <td><input type="number" class="lhm-input-sm" min="0" data-field="rowUnitCp" data-uuid="{{uuid}}" value="{{unitCp}}" /></td>
+                <td><strong>{{unitPriceLabel}}</strong></td>
+                <td>
+                  <div class="lhm-btn-group">
+                    <button type="button" class="lhm-btn-xs {{#if locked}}lhm-btn-accent{{/if}}" data-action="toolAction" data-sub-action="toggleLock" data-uuid="{{uuid}}" title="Pin spell">
+                      <i class="fa-solid {{#if locked}}fa-lock{{else}}fa-lock-open{{/if}}"></i>
+                    </button>
+                    <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="rerollSingle" data-uuid="{{uuid}}" title="Re-roll spell (same rank preferred)" {{#if locked}}disabled{{/if}}>
+                      <i class="fa-solid fa-dice"></i>
+                    </button>
+                    <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="removeRow" data-uuid="{{uuid}}" title="Remove spell">
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <div class="lhm-card lhm-empty-state">
+        <i class="fa-solid fa-book-open fa-lg"></i>
+        <p>No spells in this spellbook yet. Search the Compendium Spell Picker above or click <strong>Re-roll Unlocked</strong>.</p>
+      </div>
+    {{/if}}
+
+    <div class="lhm-card">
+      <strong><i class="fa-solid fa-share-from-square"></i> Deliver Spellbook</strong>
+      <div class="lhm-sb-deliver-grid">
+        <div class="lhm-sb-deliver-box">
+          <div class="lhm-row lhm-row-between lhm-wrap">
+            <strong><i class="fa-solid fa-user-shield"></i> NPC / Actor Inventory</strong>
+            <div class="lhm-row">
+              <label class="lhm-check-inline">
+                <input type="radio" name="sbNpcTargetMode" data-field="npcTargetMode" value="tokens" {{#if tool.isTokenTargetMode}}checked{{/if}} />
+                Selected Token(s)
+              </label>
+              <label class="lhm-check-inline">
+                <input type="radio" name="sbNpcTargetMode" data-field="npcTargetMode" value="world-npc" {{#if tool.isWorldNpcMode}}checked{{/if}} />
+                World NPC
+              </label>
+            </div>
+          </div>
+          {{#if tool.isTokenTargetMode}}
+            {{#if tool.tokenTargetCount}}
+              <div class="lhm-muted">Selected: <strong>{{tool.tokenTargetNames}}</strong></div>
+            {{else}}
+              <div class="lhm-badge lhm-badge-warn">Select an NPC, PC, or Loot token on canvas</div>
+            {{/if}}
+          {{else}}
+            <select data-field="selectedNpcId">
+              {{#each tool.worldNpcs}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}} (Lvl {{level}})</option>
+              {{/each}}
+            </select>
+          {{/if}}
+          <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="deliverToNpc" {{#unless tool.hasNpcTarget}}disabled{{/unless}} {{#if tool.isBusy}}disabled{{/if}}>
+            <i class="fa-solid fa-backpack"></i> Add to Inventory
+          </button>
+        </div>
+
+        <div class="lhm-sb-deliver-box">
+          <strong><i class="fa-solid fa-store"></i> Shop / Merchant Menu</strong>
+          {{#if tool.worldMerchants.length}}
+            <select data-field="selectedMerchantId">
+              {{#each tool.worldMerchants}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}} ({{sheetType}})</option>
+              {{/each}}
+            </select>
+          {{else}}
+            <div class="lhm-muted">No World Merchant/Loot actors yet — send to Shop Generator instead.</div>
+          {{/if}}
+          <div class="lhm-btn-group">
+            <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="deliverToMerchant" {{#unless tool.hasMerchantTarget}}disabled{{/unless}} {{#if tool.isBusy}}disabled{{/if}}>
+              <i class="fa-solid fa-store"></i> Add to Shop Actor
+            </button>
+            <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="sendToShopGenerator" {{#if tool.isBusy}}disabled{{/if}}>
+              <i class="fa-solid fa-arrow-right-to-bracket"></i> Send to Shop Generator
+            </button>
+          </div>
+        </div>
+
+        <div class="lhm-sb-deliver-box">
+          <div class="lhm-row lhm-row-between lhm-wrap">
+            <strong><i class="fa-solid fa-comments"></i> Chat Output</strong>
+            <label class="lhm-check-inline">
+              <input type="checkbox" data-field="chatWhisper" {{#if tool.chatWhisper}}checked{{/if}} />
+              Whisper GM Only
+            </label>
+          </div>
+          <div class="lhm-muted">Posts clickable PF2e spell links, Learn DCs, and total price.</div>
+          <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="postToChat" {{#if tool.isBusy}}disabled{{/if}}>
+            <i class="fa-solid fa-comment-dots"></i> Output to Chat
+          </button>
+        </div>
+
+        <div class="lhm-sb-deliver-box">
+          <strong><i class="fa-solid fa-suitcase"></i> World Items Directory</strong>
+          <div class="lhm-muted">Creates a reusable PF2e Equipment item you can drag onto any sheet.</div>
+          <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="saveWorldItem" {{#if tool.isBusy}}disabled{{/if}}>
+            <i class="fa-solid fa-floppy-disk"></i> Save as World Item
+          </button>
+        </div>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if tool.isDone}}
+    <div class="lhm-card">
+      <div class="lhm-row lhm-row-between lhm-wrap">
+        <div>
+          <h3 class="lhm-m0">Spellbook Delivered</h3>
+          <div class="lhm-muted">{{tool.lastCreatedSummary}}</div>
+        </div>
+        <div class="lhm-btn-group">
+          <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="continueEditing">
+            <i class="fa-solid fa-pen"></i> Keep Editing / Send Elsewhere
+          </button>
+          <button type="button" class="lhm-btn-primary" data-action="toolAction" data-sub-action="resetSpellbook">
+            <i class="fa-solid fa-book-open"></i> Generate Another Spellbook
+          </button>
+        </div>
+      </div>
+      <ul class="lhm-outcome-list">
+        {{#each tool.outcomes}}
+          <li><span class="lhm-status-pill lhm-status-{{status}}">{{status}}</span> <strong>{{label}}</strong> — {{detail}}</li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

@@ -20,6 +20,7 @@ import { RootSorterController } from "./controllers/root-sorter-controller.mjs";
 import { ScalerController } from "./controllers/scaler-controller.mjs";
 import { ShopController } from "./controllers/shop-controller.mjs";
 import { SpawnerController } from "./controllers/spawner-controller.mjs";
+import { SpellbookController } from "./controllers/spellbook-controller.mjs";
 import { StatMapperController } from "./controllers/stat-mapper-controller.mjs";
 import { YoutubeMusicController } from "./controllers/youtube-music-controller.mjs";
 
@@ -78,6 +79,7 @@ export class LilithWorkbenchApp extends BaseApp {
       "rescue": new RescueController(),
       "name-cleaner": new NameCleanerController(),
       "shop": new ShopController(),
+      "spellbook": new SpellbookController(),
       "root-sorter": new RootSorterController(),
       "youtube-music": new YoutubeMusicController(),
       "history": new HistoryController(),

@@ -14,6 +14,7 @@ export const TOOL_TEMPLATES = Object.freeze({
   "rescue": `modules/${MODULE_ID}/templates/tools/rescue.hbs`,
   "name-cleaner": `modules/${MODULE_ID}/templates/tools/name-cleaner.hbs`,
   "shop": `modules/${MODULE_ID}/templates/tools/shop.hbs`,
+  "spellbook": `modules/${MODULE_ID}/templates/tools/spellbook.hbs`,
   "root-sorter": `modules/${MODULE_ID}/templates/tools/root-sorter.hbs`,
   "youtube-music": `modules/${MODULE_ID}/templates/tools/youtube-music.hbs`,
   "history": `modules/${MODULE_ID}/templates/tools/history.hbs`,

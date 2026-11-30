@@ -106,6 +106,13 @@ export function createFoundryRollbackAdapter() {
           return { status: OUTCOME_STATUS.APPLIED, detail: `Deleted ${existing.length} actor(s)` };
         }
 
+        case "deleteItems": {
+          const existing = (op.ids ?? []).filter((id) => game.items?.has(id));
+          if (!existing.length) return { status: OUTCOME_STATUS.SKIPPED, detail: "World item(s) already removed" };
+          await Item.deleteDocuments(existing);
+          return { status: OUTCOME_STATUS.APPLIED, detail: `Deleted ${existing.length} world item(s)` };
+        }
+
         case "deleteTokens": {
           const scene = game.scenes.get(op.sceneId);
           if (!scene) return { status: OUTCOME_STATUS.STALE, detail: "Scene no longer exists" };

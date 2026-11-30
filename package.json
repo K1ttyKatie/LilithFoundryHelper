@@ -1,6 +1,6 @@
 {
   "name": "lilith-helper-module",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Foundry VTT v14 & Pathfinder 2e GM Workbench Module",
