@@ -101,6 +101,47 @@ export function registerModuleSettings(WorkbenchAppClass, openCallback) {
     default: "comfortable"
   });
 
+  game.settings.register(MODULE_ID, SETTINGS.YOUTUBE_COMPANION_URL, {
+    name: `${MODULE_ID}.Settings.YoutubeCompanionUrl.Name`,
+    hint: `${MODULE_ID}.Settings.YoutubeCompanionUrl.Hint`,
+    scope: "client",
+    config: true,
+    type: String,
+    default: "http://127.0.0.1:38421"
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.YOUTUBE_AUDIO_FOLDER, {
+    name: `${MODULE_ID}.Settings.YoutubeAudioFolder.Name`,
+    hint: `${MODULE_ID}.Settings.YoutubeAudioFolder.Hint`,
+    scope: "world",
+    config: true,
+    type: String,
+    default: "music/youtube"
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.YOUTUBE_DEFAULT_PLAYLIST, {
+    name: `${MODULE_ID}.Settings.YoutubeDefaultPlaylist.Name`,
+    hint: `${MODULE_ID}.Settings.YoutubeDefaultPlaylist.Hint`,
+    scope: "world",
+    config: true,
+    type: String,
+    default: "YouTube Music"
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.YOUTUBE_DEFAULT_BITRATE, {
+    name: `${MODULE_ID}.Settings.YoutubeDefaultBitrate.Name`,
+    hint: `${MODULE_ID}.Settings.YoutubeDefaultBitrate.Hint`,
+    scope: "client",
+    config: true,
+    type: String,
+    choices: {
+      "128": "128 kbps",
+      "192": "192 kbps (Recommended)",
+      "256": "256 kbps"
+    },
+    default: "192"
+  });
+
   game.settings.registerMenu(MODULE_ID, "openWorkbench", {
     name: `${MODULE_ID}.Settings.MenuName`,
     label: `${MODULE_ID}.Settings.MenuLabel`,

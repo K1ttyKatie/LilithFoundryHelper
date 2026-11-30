@@ -196,6 +196,28 @@ export function createFoundryRollbackAdapter() {
           return { status: OUTCOME_STATUS.APPLIED, detail: `Restored full snapshot for "${snap.name}"` };
         }
 
+        case "deletePlaylistSounds": {
+          const playlist = game.playlists?.get(op.playlistId);
+          if (!playlist) return { status: OUTCOME_STATUS.STALE, detail: "Playlist no longer exists" };
+          const existing = (op.soundIds ?? []).filter((id) => playlist.sounds?.has(id));
+          if (!existing.length) return { status: OUTCOME_STATUS.SKIPPED, detail: "Playlist sound(s) already removed" };
+          await playlist.deleteEmbeddedDocuments("PlaylistSound", existing);
+          return {
+            status: OUTCOME_STATUS.APPLIED,
+            detail: `Removed ${existing.length} track(s) from "${playlist.name}" (uploaded MP3 file remains in Foundry data folder)`
+          };
+        }
+
+        case "deletePlaylistIfEmpty": {
+          const playlist = game.playlists?.get(op.playlistId);
+          if (!playlist) return { status: OUTCOME_STATUS.SKIPPED, detail: "Playlist already removed" };
+          if ((playlist.sounds?.size ?? playlist.sounds?.length ?? 0) > 0) {
+            return { status: OUTCOME_STATUS.SKIPPED, detail: `Kept non-empty playlist "${playlist.name}"` };
+          }
+          await playlist.delete();
+          return { status: OUTCOME_STATUS.APPLIED, detail: `Removed empty playlist "${playlist.name}"` };
+        }
+
         default:
           return { status: OUTCOME_STATUS.SKIPPED, detail: `Unsupported rollback op: ${op.kind}` };
       }

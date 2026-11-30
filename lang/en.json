@@ -20,6 +20,7 @@
       "CategoryActors": "Actors & PF2e Prep",
       "CategoryTokens": "Tokens & Scene Repair",
       "CategoryWorld": "Shops & World Org",
+      "CategoryAudio": "Audio & Music",
       "CategorySystem": "Recovery & Presets",
       "History": "Session Rollback",
       "Presets": "Custom Presets"
@@ -65,6 +66,10 @@
         "Title": "Loose Root Sorter",
         "ShortDesc": "Preview and move unfoldered root Actors, Items, Scenes, Journals, or Macros into a folder."
       },
+      "YoutubeMusic": {
+        "Title": "YouTube Music",
+        "ShortDesc": "Convert YouTube links locally to MP3 via companion, upload to Foundry storage, and play or save in Playlists."
+      },
       "History": {
         "ShortDesc": "Review recent runs from this session, export JSON backup snapshots, or undo changes in 1 click."
       },
@@ -101,6 +106,22 @@
         "Hint": "Choose comfortable spacing or compact density for dense tables.",
         "Comfortable": "Comfortable",
         "Compact": "Compact"
+      },
+      "YoutubeCompanionUrl": {
+        "Name": "YouTube Local Companion URL",
+        "Hint": "Loopback URL of the local Node.js YouTube-to-MP3 companion server (default http://127.0.0.1:38421)."
+      },
+      "YoutubeAudioFolder": {
+        "Name": "YouTube MP3 Storage Folder",
+        "Hint": "Default Foundry Data directory where converted YouTube MP3 files are uploaded."
+      },
+      "YoutubeDefaultPlaylist": {
+        "Name": "Default YouTube Playlist Name",
+        "Hint": "Default Foundry Playlist name created or used when saving YouTube MP3 tracks."
+      },
+      "YoutubeDefaultBitrate": {
+        "Name": "Default YouTube MP3 Bitrate",
+        "Hint": "Audio quality (kbps) used when converting YouTube tracks to MP3 locally."
       }
     },
     "Keybinding": {

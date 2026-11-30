@@ -708,6 +708,103 @@
   outline-offset: 2px;
 }
 
+/* YouTube Music tool */
+.lilith-helper-module .lhm-yt-url-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.lilith-helper-module .lhm-yt-url-field {
+  flex: 1;
+}
+
+.lilith-helper-module .lhm-yt-fetch-btn {
+  white-space: nowrap;
+}
+
+.lilith-helper-module .lhm-yt-offline-help {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lilith-helper-module .lhm-yt-code {
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--lhm-radius);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--lhm-border);
+  font-family: monospace;
+  font-size: 0.78rem;
+  user-select: text;
+}
+
+.lilith-helper-module .lhm-yt-token-field {
+  margin-top: 0.5rem;
+}
+
+.lilith-helper-module .lhm-yt-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border-radius: var(--lhm-radius);
+  border: 1px solid var(--lhm-border);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.lilith-helper-module .lhm-yt-thumb {
+  width: 6.5rem;
+  height: 3.7rem;
+  object-fit: cover;
+  border-radius: var(--lhm-radius);
+  flex-shrink: 0;
+}
+
+.lilith-helper-module .lhm-yt-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.lilith-helper-module .lhm-yt-duplicate {
+  justify-content: space-between;
+}
+
+.lilith-helper-module .lhm-yt-duplicate-text {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lilith-helper-module .lhm-yt-options-row {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.lilith-helper-module .lhm-yt-volume {
+  gap: 0.45rem;
+}
+
+.lilith-helper-module .lhm-yt-error {
+  color: #ff8a80;
+  font-size: 0.82rem;
+}
+
+.lilith-helper-module .lhm-yt-track-cell {
+  display: flex;
+  flex-direction: column;
+  max-width: 24rem;
+}
+
+.lilith-helper-module .lhm-yt-loop-on {
+  border-color: var(--lhm-gold);
+  color: var(--lhm-gold);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lilith-helper-module * {
     transition: none !important;

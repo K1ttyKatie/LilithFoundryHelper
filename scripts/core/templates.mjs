@@ -15,6 +15,7 @@ export const TOOL_TEMPLATES = Object.freeze({
   "name-cleaner": `modules/${MODULE_ID}/templates/tools/name-cleaner.hbs`,
   "shop": `modules/${MODULE_ID}/templates/tools/shop.hbs`,
   "root-sorter": `modules/${MODULE_ID}/templates/tools/root-sorter.hbs`,
+  "youtube-music": `modules/${MODULE_ID}/templates/tools/youtube-music.hbs`,
   "history": `modules/${MODULE_ID}/templates/tools/history.hbs`,
   "presets": `modules/${MODULE_ID}/templates/tools/presets.hbs`
 });

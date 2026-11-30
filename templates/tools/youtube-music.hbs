@@ -1,0 +1,318 @@
+<div class="lhm-tool-stack">
+  <!-- Companion Connection Banner -->
+  <div class="lhm-card lhm-yt-status-card">
+    <div class="lhm-row lhm-row-between">
+      <div class="lhm-row">
+        {{#if tool.isCompanionOnline}}
+          <span class="lhm-status-pill lhm-status-Applied"><i class="fa-solid fa-circle-check"></i> Companion Online</span>
+          <span class="lhm-muted">{{tool.companionUrl}} {{#if tool.companionInfo.version}}(v{{tool.companionInfo.version}}){{/if}}</span>
+        {{else if tool.isCompanionChecking}}
+          <span class="lhm-status-pill lhm-status-Skipped"><i class="fa-solid fa-spinner fa-spin"></i> Checking Companion...</span>
+          <span class="lhm-muted">{{tool.companionUrl}}</span>
+        {{else}}
+          <span class="lhm-status-pill lhm-status-Failed"><i class="fa-solid fa-plug-circle-xmark"></i> Companion Offline</span>
+          <span class="lhm-muted">{{tool.companionUrl}}</span>
+        {{/if}}
+      </div>
+      <div class="lhm-btn-group">
+        <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="checkConnection" {{#if tool.isBusy}}disabled{{/if}}>
+          <i class="fa-solid fa-rotate"></i> Check Connection
+        </button>
+      </div>
+    </div>
+
+    {{#if tool.isCompanionOffline}}
+      <div class="lhm-yt-offline-help">
+        <p class="lhm-m0"><strong>{{tool.companionError}}</strong></p>
+        <p class="lhm-muted lhm-m0">Run the local Node.js companion on your machine (no third-party sites):</p>
+        <pre class="lhm-yt-code">cd companion
+npm install
+npm start</pre>
+      </div>
+    {{/if}}
+
+    {{#if tool.showTokenField}}
+      <label class="lhm-field lhm-yt-token-field">
+        <span>Companion Token (session only, not saved)</span>
+        <input type="password" data-field="companionToken" value="{{tool.companionToken}}" placeholder="Enter COMPANION_TOKEN if configured" />
+      </label>
+    {{/if}}
+  </div>
+
+  <!-- YouTube URL Input & Conversion Form -->
+  <div class="lhm-card">
+    <div class="lhm-yt-url-row">
+      <label class="lhm-field lhm-yt-url-field">
+        <span>YouTube Link</span>
+        <input
+          type="url"
+          data-field="youtubeUrl"
+          data-live-input="true"
+          value="{{tool.youtubeUrl}}"
+          placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+          {{#if tool.isBusy}}disabled{{/if}}
+        />
+      </label>
+      <button
+        type="button"
+        class="lhm-btn-ghost lhm-yt-fetch-btn"
+        data-action="toolAction"
+        data-sub-action="fetchInfo"
+        {{#unless tool.canFetchInfo}}disabled{{/unless}}
+      >
+        <i class="fa-solid fa-magnifying-glass"></i> Fetch Info
+      </button>
+    </div>
+
+    {{#if tool.urlError}}
+      <p class="lhm-yt-error lhm-m0"><i class="fa-solid fa-triangle-exclamation"></i> {{tool.urlError}}</p>
+    {{/if}}
+
+    {{#if tool.duplicateTrack}}
+      <div class="lhm-summary-banner lhm-yt-duplicate">
+        <div class="lhm-yt-duplicate-text">
+          <i class="fa-solid fa-circle-info"></i>
+          Already imported as <strong>{{tool.duplicateTrack.name}}</strong> in <strong>{{tool.duplicateTrack.playlistName}}</strong>.
+        </div>
+        <button
+          type="button"
+          class="lhm-btn-xs"
+          data-action="toolAction"
+          data-sub-action="playStoredTrack"
+          data-playlist-id="{{tool.duplicateTrack.playlistId}}"
+          data-sound-id="{{tool.duplicateTrack.soundId}}"
+        >
+          <i class="fa-solid fa-play"></i> Play Existing
+        </button>
+      </div>
+    {{/if}}
+
+    {{#if tool.preview}}
+      <div class="lhm-yt-preview">
+        {{#if tool.preview.thumbnailUrl}}
+          <img class="lhm-yt-thumb" src="{{tool.preview.thumbnailUrl}}" alt="" />
+        {{/if}}
+        <div class="lhm-yt-preview-meta">
+          <strong>{{tool.preview.title}}</strong>
+          <div class="lhm-muted">
+            {{tool.preview.author}} &bull; {{tool.preview.durationLabel}} &bull; Output: <code>{{tool.effectiveFilename}}</code>
+          </div>
+        </div>
+      </div>
+    {{/if}}
+
+    <div class="lhm-grid-2">
+      <label class="lhm-field">
+        <span>Track Name (optional override)</span>
+        <input
+          type="text"
+          data-field="trackName"
+          value="{{tool.trackName}}"
+          placeholder="Auto-filled from YouTube title"
+          {{#if tool.isBusy}}disabled{{/if}}
+        />
+      </label>
+      <div class="lhm-field">
+        <span>Foundry Audio Folder (Data)</span>
+        <div class="lhm-row">
+          <input
+            type="text"
+            class="lhm-w100"
+            data-field="audioFolder"
+            value="{{tool.audioFolder}}"
+            placeholder="music/youtube"
+            {{#if tool.isBusy}}disabled{{/if}}
+          />
+          <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="browseFolder" {{#if tool.isBusy}}disabled{{/if}}>
+            <i class="fa-solid fa-folder-open"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lhm-grid-3">
+      <label class="lhm-field">
+        <span>Target Playlist</span>
+        <select data-field="existingPlaylistId" {{#if tool.isBusy}}disabled{{/if}}>
+          <option value="">-- Create / Use Named Playlist --</option>
+          {{#each tool.playlists}}
+            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}} ({{count}})</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="lhm-field">
+        <span>New Playlist Name</span>
+        <input
+          type="text"
+          data-field="newPlaylistName"
+          value="{{tool.newPlaylistName}}"
+          {{#if tool.existingPlaylistId}}disabled{{/if}}
+          {{#if tool.isBusy}}disabled{{/if}}
+        />
+      </label>
+      <label class="lhm-field">
+        <span>MP3 Bitrate</span>
+        <select data-field="bitrateKbps" {{#if tool.isBusy}}disabled{{/if}}>
+          {{#each tool.bitrates}}
+            <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+    </div>
+
+    <div class="lhm-row lhm-row-between lhm-yt-options-row">
+      <div class="lhm-row">
+        <label class="lhm-check-item">
+          <input type="checkbox" data-field="repeat" {{#if tool.repeat}}checked{{/if}} {{#if tool.isBusy}}disabled{{/if}} />
+          <span>Loop Track</span>
+        </label>
+        <label class="lhm-check-item">
+          <input type="checkbox" data-field="stopOthers" {{#if tool.stopOthers}}checked{{/if}} {{#if tool.isBusy}}disabled{{/if}} />
+          <span>Stop other tracks in playlist when playing</span>
+        </label>
+      </div>
+      <label class="lhm-row lhm-yt-volume">
+        <span class="lhm-muted">Volume: {{tool.volumePercent}}%</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          data-field="volume"
+          value="{{tool.volumePercent}}"
+          {{#if tool.isBusy}}disabled{{/if}}
+        />
+      </label>
+    </div>
+
+    {{#if tool.errorMessage}}
+      <p class="lhm-yt-error lhm-m0"><i class="fa-solid fa-circle-exclamation"></i> {{tool.errorMessage}}</p>
+    {{/if}}
+    {{#if tool.statusMessage}}
+      <p class="lhm-muted lhm-m0">{{tool.statusMessage}}</p>
+    {{/if}}
+
+    <div class="lhm-actions-end">
+      {{#if tool.isBusy}}
+        <span class="lhm-muted"><i class="fa-solid fa-spinner fa-spin"></i> {{tool.busyStage}}</span>
+        <button type="button" class="lhm-btn-ghost" data-action="toolAction" data-sub-action="cancelJob">
+          <i class="fa-solid fa-xmark"></i> Cancel
+        </button>
+      {{else}}
+        <button
+          type="button"
+          class="lhm-btn-ghost"
+          data-action="toolAction"
+          data-sub-action="convertAndSave"
+          {{#unless tool.canConvert}}disabled{{/unless}}
+        >
+          <i class="fa-solid fa-floppy-disk"></i> Convert &amp; Save for Later
+        </button>
+        <button
+          type="button"
+          class="lhm-btn-primary"
+          data-action="toolAction"
+          data-sub-action="convertAndPlay"
+          {{#unless tool.canConvert}}disabled{{/unless}}
+        >
+          <i class="fa-solid fa-play"></i> Convert &amp; Play Now
+        </button>
+      {{/if}}
+    </div>
+  </div>
+
+  <!-- Stored YouTube Tracks Library -->
+  <div class="lhm-card">
+    <div class="lhm-row lhm-row-between">
+      <h3 class="lhm-m0">Stored YouTube Tracks ({{tool.storedTracks.length}})</h3>
+      <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="refreshLibrary">
+        <i class="fa-solid fa-rotate"></i> Refresh
+      </button>
+    </div>
+
+    {{#if tool.hasStoredTracks}}
+      <div class="lhm-table-wrap">
+        <table class="lhm-table">
+          <thead>
+            <tr>
+              <th>Track</th>
+              <th>Playlist</th>
+              <th>Duration</th>
+              <th style="width:12rem;">Controls</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each tool.storedTracks}}
+              <tr>
+                <td>
+                  <div class="lhm-yt-track-cell">
+                    <strong>{{name}}</strong>
+                    <span class="lhm-muted lhm-truncate">{{path}}</span>
+                  </div>
+                </td>
+                <td class="lhm-muted">{{playlistName}}</td>
+                <td class="lhm-muted">{{durationLabel}}</td>
+                <td>
+                  <div class="lhm-btn-group">
+                    {{#if playing}}
+                      <button
+                        type="button"
+                        class="lhm-btn-xs lhm-btn-primary"
+                        data-action="toolAction"
+                        data-sub-action="stopStoredTrack"
+                        data-playlist-id="{{playlistId}}"
+                        data-sound-id="{{soundId}}"
+                        title="Stop track"
+                      >
+                        <i class="fa-solid fa-stop"></i> Stop
+                      </button>
+                    {{else}}
+                      <button
+                        type="button"
+                        class="lhm-btn-xs"
+                        data-action="toolAction"
+                        data-sub-action="playStoredTrack"
+                        data-playlist-id="{{playlistId}}"
+                        data-sound-id="{{soundId}}"
+                        title="Play track for all players"
+                      >
+                        <i class="fa-solid fa-play"></i> Play
+                      </button>
+                    {{/if}}
+                    <button
+                      type="button"
+                      class="lhm-btn-xs {{#if repeat}}lhm-yt-loop-on{{/if}}"
+                      data-action="toolAction"
+                      data-sub-action="toggleStoredLoop"
+                      data-playlist-id="{{playlistId}}"
+                      data-sound-id="{{soundId}}"
+                      title="Toggle loop"
+                    >
+                      <i class="fa-solid fa-repeat"></i>
+                    </button>
+                    <button
+                      type="button"
+                      class="lhm-btn-xs"
+                      data-action="toolAction"
+                      data-sub-action="removeStoredTrack"
+                      data-playlist-id="{{playlistId}}"
+                      data-sound-id="{{soundId}}"
+                      title="Remove from playlist"
+                    >
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <div class="lhm-empty-state">
+        <i class="fa-solid fa-music fa-2x"></i>
+        <p class="lhm-m0">No YouTube MP3 tracks stored in Foundry Playlists yet.</p>
+      </div>
+    {{/if}}
+  </div>
+</div>

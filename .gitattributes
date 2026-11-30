@@ -8,6 +8,7 @@
 
 # Exclude development, test, and reference files from git archive exports
 /.agents export-ignore
+/companion export-ignore
 /Individual_Scripts export-ignore
 /releases export-ignore
 /tests export-ignore

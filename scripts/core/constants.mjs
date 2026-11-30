@@ -14,13 +14,18 @@ export const SETTINGS = {
   CUSTOM_SHOP_PRESETS: "customShopPresets",
   CUSTOM_NAME_PRESETS: "customNamePresets",
   LAST_ACTIVE_TOOL: "lastActiveTool",
-  UI_DENSITY: "uiDensity"
+  UI_DENSITY: "uiDensity",
+  YOUTUBE_COMPANION_URL: "youtubeCompanionUrl",
+  YOUTUBE_AUDIO_FOLDER: "youtubeAudioFolder",
+  YOUTUBE_DEFAULT_PLAYLIST: "youtubeDefaultPlaylist",
+  YOUTUBE_DEFAULT_BITRATE: "youtubeDefaultBitrate"
 };
 
 export const TOOL_CATEGORIES = [
   { id: "actors", labelKey: "lilith-helper-module.Nav.CategoryActors" },
   { id: "tokens", labelKey: "lilith-helper-module.Nav.CategoryTokens" },
-  { id: "world", labelKey: "lilith-helper-module.Nav.CategoryWorld" }
+  { id: "world", labelKey: "lilith-helper-module.Nav.CategoryWorld" },
+  { id: "audio", labelKey: "lilith-helper-module.Nav.CategoryAudio" }
 ];
 
 export const TOOLS = [
@@ -93,6 +98,13 @@ export const TOOLS = [
     icon: "fa-solid fa-folder-tree",
     labelKey: "lilith-helper-module.Tools.RootSorter.Title",
     shortDescKey: "lilith-helper-module.Tools.RootSorter.ShortDesc"
+  },
+  {
+    id: "youtube-music",
+    category: "audio",
+    icon: "fa-solid fa-music",
+    labelKey: "lilith-helper-module.Tools.YoutubeMusic.Title",
+    shortDescKey: "lilith-helper-module.Tools.YoutubeMusic.ShortDesc"
   }
 ];
 

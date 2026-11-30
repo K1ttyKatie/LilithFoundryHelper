@@ -14,7 +14,7 @@ const ROOT = resolve(import.meta.dirname, "..");
 
 test("every TOOL_TEMPLATES entry resolves to an existing .hbs file on disk", () => {
   const entries = Object.entries(TOOL_TEMPLATES);
-  assert.equal(entries.length, 12);
+  assert.equal(entries.length, 13);
   for (const [toolId, templatePath] of entries) {
     assert.ok(templatePath.startsWith(`modules/${MODULE_ID}/`), `Unexpected prefix for ${toolId}`);
     const rel = templatePath.slice(`modules/${MODULE_ID}/`.length);
@@ -71,9 +71,9 @@ test("ensureToolTemplatesLoaded loads all templates and registers missing Handle
   try {
     const paths = await ensureToolTemplatesLoaded();
     assert.equal(loadedBatches.length, 1);
-    assert.equal(loadedBatches[0].length, 12);
-    // Remaining 11 templates missing from Handlebars.partials should be fetched and registered
-    assert.equal(fetchedPaths.length, 11);
+    assert.equal(loadedBatches[0].length, 13);
+    // Remaining 12 templates missing from Handlebars.partials should be fetched and registered
+    assert.equal(fetchedPaths.length, 12);
     for (const p of paths) {
       assert.equal(typeof partials[p], "function", `Partial not registered: ${p}`);
     }
@@ -110,7 +110,7 @@ test("ensureToolTemplatesLoaded resets cached promise on failure so retries succ
     await assert.rejects(() => ensureToolTemplatesLoaded(), /transient network error/);
     const paths = await ensureToolTemplatesLoaded();
     assert.equal(attempts, 2);
-    assert.equal(paths.length, 12);
+    assert.equal(paths.length, 13);
   } finally {
     resetTemplateLoadState();
     globalThis.foundry = prevFoundry;

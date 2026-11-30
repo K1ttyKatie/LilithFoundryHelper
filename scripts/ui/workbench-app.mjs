@@ -21,6 +21,7 @@ import { ScalerController } from "./controllers/scaler-controller.mjs";
 import { ShopController } from "./controllers/shop-controller.mjs";
 import { SpawnerController } from "./controllers/spawner-controller.mjs";
 import { StatMapperController } from "./controllers/stat-mapper-controller.mjs";
+import { YoutubeMusicController } from "./controllers/youtube-music-controller.mjs";
 
 export { TOOL_TEMPLATES };
 
@@ -78,6 +79,7 @@ export class LilithWorkbenchApp extends BaseApp {
       "name-cleaner": new NameCleanerController(),
       "shop": new ShopController(),
       "root-sorter": new RootSorterController(),
+      "youtube-music": new YoutubeMusicController(),
       "history": new HistoryController(),
       "presets": new PresetsController()
     };
