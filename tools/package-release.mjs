@@ -15,6 +15,7 @@ const ROOT = resolve(import.meta.dirname, "..");
 const MANIFEST = JSON.parse(readFileSync(join(ROOT, "module.json"), "utf8"));
 const MODULE_ID = MANIFEST.id;
 const RUNTIME_ENTRIES = ["module.json", "scripts", "styles", "templates", "lang", "assets", "icons"];
+const COMPANION_ENTRIES = ["package.json", "server.mjs", "youtube-extractor.mjs", "start-companion.bat", "README.md"];
 const SKILL_SCRIPTS = join(ROOT, ".agents", "skills", "foundry-v14-pf2e-module-engineer", "scripts");
 
 function run(cmd, args, label) {
@@ -42,6 +43,19 @@ try {
     const src = join(ROOT, entry);
     if (existsSync(src)) {
       cpSync(src, join(stageDir, entry), { recursive: true });
+    }
+  }
+
+  // Stage bundled local YouTube companion source files (excluding node_modules and test)
+  const companionSrc = join(ROOT, "companion");
+  if (existsSync(companionSrc)) {
+    const companionDest = join(stageDir, "companion");
+    mkdirSync(companionDest, { recursive: true });
+    for (const file of COMPANION_ENTRIES) {
+      const srcFile = join(companionSrc, file);
+      if (existsSync(srcFile)) {
+        cpSync(srcFile, join(companionDest, file));
+      }
     }
   }
 
@@ -73,6 +87,24 @@ try {
       "        if p.is_file(): zf.write(p, (pathlib.Path(src.name) / p.relative_to(src)).as_posix())"
     ].join("\n");
     run("python", ["-c", pyZip, stageDir, zipPath], "Fallback ZIP creation");
+  }
+
+  // Ensure bundled companion/ files are present in the final ZIP (module_tool.py only packs standard Foundry dirs)
+  const companionStage = join(stageDir, "companion");
+  if (existsSync(companionStage)) {
+    const pyAppendCompanion = [
+      "import zipfile, pathlib, sys",
+      "stage = pathlib.Path(sys.argv[1])",
+      "out = pathlib.Path(sys.argv[2])",
+      "comp = stage / 'companion'",
+      "with zipfile.ZipFile(out, 'a', zipfile.ZIP_DEFLATED) as zf:",
+      "    existing = set(zf.namelist())",
+      "    for p in sorted(comp.rglob('*')):",
+      "        if p.is_file():",
+      "            arc = (pathlib.Path(stage.name) / p.relative_to(stage)).as_posix()",
+      "            if arc not in existing: zf.write(p, arc)"
+    ].join("\n");
+    run("python", ["-c", pyAppendCompanion, stageDir, zipPath], "Bundle companion/ into release ZIP");
   }
 
   const hash = createHash("sha256").update(readFileSync(zipPath)).digest("hex");
