@@ -31,9 +31,14 @@ const CLUSTERING_OPTIONS = Object.freeze([
   { id: "spread", label: "Spread Out (Low AoE Exposure)" }
 ]);
 const FLANKING_OPTIONS = Object.freeze([
-  { id: "auto", label: "Auto (2+ Engaged Melee Allies)" },
+  { id: "realistic", label: "Realistic (~50% when 2+ Melee)" },
+  { id: "auto", label: "Auto (100% when 2+ Melee)" },
   { id: "always", label: "Always Available (Melee)" },
   { id: "never", label: "Never Flanking" }
+]);
+const RESOURCE_MODE_OPTIONS = Object.freeze([
+  { id: "full", label: "Full Rested (Max HP, Slots & Uses)" },
+  { id: "current", label: "Current Sheet (Remaining HP, Slots & Uses)" }
 ]);
 const TARGET_POLICY_OPTIONS = Object.freeze([
   { id: "focus-fire", label: "Optimal Focus Fire" },
@@ -82,6 +87,8 @@ export class CombatSimulatorController {
     this.clustering = COMBAT_SIM_DEFAULTS.clustering;
     this.flankingMode = COMBAT_SIM_DEFAULTS.flankingMode;
     this.targetPolicy = COMBAT_SIM_DEFAULTS.targetPolicy;
+    this.resourceMode = COMBAT_SIM_DEFAULTS.resourceMode;
+    this.allowHealing = COMBAT_SIM_DEFAULTS.allowHealing;
     this.pcDyingRules = COMBAT_SIM_DEFAULTS.pcDyingRules;
     this.seed = "";
 
@@ -240,8 +247,9 @@ export class CombatSimulatorController {
         id: s.id,
         name: s.name,
         summary: formatStrikeSummary(s),
-        enabled: cfg.weaponMode === "optimal" ? true : enabledStrikeSet.has(s.id),
+        enabled: cfg.weaponMode === "optimal" ? s.enabledByDefault !== false : enabledStrikeSet.has(s.id),
         isRanged: s.isRanged,
+        hands: s.hands || 1,
         traitsText: (s.traits ?? []).slice(0, 5).join(", ")
       }));
 
@@ -250,13 +258,14 @@ export class CombatSimulatorController {
         name: sp.name,
         rankLabel: sp.isCantrip ? `Cantrip (R${sp.castRank})` : sp.isFocus ? `Focus R${sp.castRank}` : `Rank ${sp.castRank}`,
         roleBadge: sp.roleBadge || sp.role.toUpperCase(),
+        usesLabel: sp.usesLabel || "",
         actionCost: sp.actionCost,
         enabled: enabledSpellSet.has(sp.id)
       }));
 
       const activeWeaponLabel =
         cfg.weaponMode === "optimal"
-          ? `Weapons: Auto (${strikesView.length})`
+          ? `Weapons: Auto (${strikesView.filter((s) => s.enabled).length}/${strikesView.length})`
           : `Weapons: ${strikesView.filter((s) => s.enabled).length}/${strikesView.length}`;
 
       const spellModeMeta = SPELL_MODE_OPTIONS.find((m) => m.id === cfg.spellMode) ?? SPELL_MODE_OPTIONS[3];
@@ -267,8 +276,13 @@ export class CombatSimulatorController {
 
       const primaryEntry = adjSnap.spellcasting?.[0] ?? null;
       const spellStatsText = primaryEntry
-        ? `DC ${primaryEntry.spellDC} / Atk +${primaryEntry.spellAttack}${adjSnap.focusMax > 0 ? ` / Focus ${adjSnap.focusMax}` : ""}`
+        ? `DC ${primaryEntry.spellDC} / Atk +${primaryEntry.spellAttack}${adjSnap.focusMax > 0 ? ` / Focus ${adjSnap.focusCurrent ?? adjSnap.focusMax}/${adjSnap.focusMax}` : ""}`
         : "";
+
+      const hasAnyHealing =
+        (adjSnap.spells ?? []).some((sp) => sp.role === "heal") ||
+        (Boolean(adjSnap.riders?.battleMedicine) && typeof adjSnap.skills?.medicine === "number");
+      const specialAbilities = adjSnap.riders?.specialAbilities ?? [];
 
       return {
         entryId: entry.entryId,
@@ -278,6 +292,8 @@ export class CombatSimulatorController {
         isPC: adjSnap.isPC,
         level: adjSnap.level,
         maxHp: adjSnap.maxHp,
+        currentHp: adjSnap.currentHp ?? adjSnap.maxHp,
+        isInjuredOnSheet: (adjSnap.currentHp ?? adjSnap.maxHp) < adjSnap.maxHp,
         ac: adjSnap.ac,
         fort: adjSnap.saves.fortitude,
         ref: adjSnap.saves.reflex,
@@ -290,12 +306,17 @@ export class CombatSimulatorController {
         activeWeaponLabel,
         spellModeLabel: spellModeMeta.label,
         hasSpells: spellsView.length > 0,
+        hasAnyHealing,
         spellStatsText,
         hasShield: Boolean(adjSnap.shield && !adjSnap.shield.broken),
+        hasShieldBlockFeat: Boolean(adjSnap.shield?.hasShieldBlock),
         shieldLabel: adjSnap.shield ? `${adjSnap.shield.name} (+${adjSnap.shield.acBonus} AC, Hard ${adjSnap.shield.hardness})` : "",
         hasIntimidation: typeof adjSnap.skills?.intimidation === "number",
         hasMedicine: typeof adjSnap.skills?.medicine === "number",
         riders: adjSnap.riders,
+        specialAbilities,
+        hasSpecialAbilities: specialAbilities.length > 0,
+        specialAbilitiesSummary: specialAbilities.map((a) => `${a.name} (DC ${a.dc}, ${a.usesLabel})`).join(", "),
         weaponMode: cfg.weaponMode,
         isWeaponOptimal: cfg.weaponMode === "optimal",
         isWeaponCustom: cfg.weaponMode === "custom",
@@ -380,6 +401,8 @@ export class CombatSimulatorController {
       clusteringOptions: CLUSTERING_OPTIONS.map((o) => ({ ...o, selected: o.id === this.clustering })),
       flankingOptions: FLANKING_OPTIONS.map((o) => ({ ...o, selected: o.id === this.flankingMode })),
       targetPolicyOptions: TARGET_POLICY_OPTIONS.map((o) => ({ ...o, selected: o.id === this.targetPolicy })),
+      resourceModeOptions: RESOURCE_MODE_OPTIONS.map((o) => ({ ...o, selected: o.id === this.resourceMode })),
+      allowHealing: this.allowHealing,
       pcDyingRules: this.pcDyingRules,
       seed: this.seed,
 
@@ -474,6 +497,14 @@ export class CombatSimulatorController {
     }
     if (field === "targetPolicy") {
       this.targetPolicy = target.value;
+      return;
+    }
+    if (field === "resourceMode") {
+      this.resourceMode = target.value;
+      return;
+    }
+    if (field === "allowHealing") {
+      this.allowHealing = Boolean(target.checked);
       return;
     }
     if (field === "pcDyingRules") {
@@ -772,6 +803,8 @@ export class CombatSimulatorController {
           clustering: this.clustering,
           flankingMode: this.flankingMode,
           targetPolicy: this.targetPolicy,
+          resourceMode: this.resourceMode,
+          allowHealing: this.allowHealing,
           pcDyingRules: this.pcDyingRules,
           seed: this.seed || null
         },

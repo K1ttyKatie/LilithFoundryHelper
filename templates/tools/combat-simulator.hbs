@@ -115,7 +115,7 @@
                     {{/if}}
                   </div>
                   <div class="lhm-muted lhm-text-xs">
-                    HP {{maxHp}} • AC {{ac}} • F/R/W {{fort}}/{{ref}}/{{will}} • Spd {{speed}}ft
+                    HP {{#if isInjuredOnSheet}}{{currentHp}}/{{/if}}{{maxHp}} • AC {{ac}} • F/R/W {{fort}}/{{ref}}/{{will}} • Spd {{speed}}ft
                   </div>
                   <div class="lhm-muted lhm-text-xs">
                     {{activeWeaponLabel}} • Spells: {{spellModeLabel}}
@@ -187,7 +187,7 @@
                         {{#each spells}}
                           <label class="lhm-sim-check-row">
                             <input type="checkbox" data-field="entry.spellToggle" data-side="party" data-entry-id="{{../entryId}}" data-spell-id="{{id}}" {{#if enabled}}checked{{/if}} />
-                            <span><span class="lhm-badge">{{roleBadge}}</span> <strong>{{name}}</strong> <span class="lhm-muted lhm-text-xs">({{rankLabel}}, {{actionCost}}A)</span></span>
+                            <span><span class="lhm-badge">{{roleBadge}}</span> <strong>{{name}}</strong> <span class="lhm-muted lhm-text-xs">({{rankLabel}}, {{actionCost}}A{{#if usesLabel}}, {{usesLabel}}{{/if}})</span></span>
                           </label>
                         {{/each}}
                       </div>
@@ -200,8 +200,12 @@
                     <strong>Tactics &amp; Combat Riders</strong>
                     <div class="lhm-row lhm-wrap">
                       <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.flanking" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.flanking}}checked{{/if}} /> Seek Flanking</label>
+                      {{#if hasAnyHealing}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.allowHealing" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.allowHealing}}checked{{/if}} /> Allow Healing</label>
+                      {{/if}}
                       {{#if hasShield}}
-                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.raiseShield" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.raiseShield}}checked{{/if}} /> Raise/Block ({{shieldLabel}})</label>
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.raiseShield" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.raiseShield}}checked{{/if}} /> Raise Shield ({{shieldLabel}})</label>
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.shieldBlock" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.shieldBlock}}checked{{/if}} /> Shield Block{{#unless hasShieldBlockFeat}} <em class="lhm-muted">(no feat)</em>{{/unless}}</label>
                       {{/if}}
                       {{#if hasIntimidation}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.demoralize" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.demoralize}}checked{{/if}} /> Demoralize</label>
@@ -290,7 +294,7 @@
                     {{/if}}
                   </div>
                   <div class="lhm-muted lhm-text-xs">
-                    HP {{maxHp}} • AC {{ac}} • F/R/W {{fort}}/{{ref}}/{{will}} • Spd {{speed}}ft
+                    HP {{#if isInjuredOnSheet}}{{currentHp}}/{{/if}}{{maxHp}} • AC {{ac}} • F/R/W {{fort}}/{{ref}}/{{will}} • Spd {{speed}}ft
                   </div>
                   <div class="lhm-muted lhm-text-xs">
                     {{activeWeaponLabel}} • Spells: {{spellModeLabel}}
@@ -362,7 +366,7 @@
                         {{#each spells}}
                           <label class="lhm-sim-check-row">
                             <input type="checkbox" data-field="entry.spellToggle" data-side="enemy" data-entry-id="{{../entryId}}" data-spell-id="{{id}}" {{#if enabled}}checked{{/if}} />
-                            <span><span class="lhm-badge">{{roleBadge}}</span> <strong>{{name}}</strong> <span class="lhm-muted lhm-text-xs">({{rankLabel}}, {{actionCost}}A)</span></span>
+                            <span><span class="lhm-badge">{{roleBadge}}</span> <strong>{{name}}</strong> <span class="lhm-muted lhm-text-xs">({{rankLabel}}, {{actionCost}}A{{#if usesLabel}}, {{usesLabel}}{{/if}})</span></span>
                           </label>
                         {{/each}}
                       </div>
@@ -375,15 +379,19 @@
                     <strong>Tactics &amp; Combat Riders</strong>
                     <div class="lhm-row lhm-wrap">
                       <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.flanking" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.flanking}}checked{{/if}} /> Seek Flanking</label>
+                      {{#if hasAnyHealing}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.allowHealing" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.allowHealing}}checked{{/if}} /> Allow Healing</label>
+                      {{/if}}
                       {{#if hasShield}}
-                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.raiseShield" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.raiseShield}}checked{{/if}} /> Raise/Block ({{shieldLabel}})</label>
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.raiseShield" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.raiseShield}}checked{{/if}} /> Raise Shield ({{shieldLabel}})</label>
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.shieldBlock" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.shieldBlock}}checked{{/if}} /> Shield Block{{#unless hasShieldBlockFeat}} <em class="lhm-muted">(no feat)</em>{{/unless}}</label>
                       {{/if}}
                       {{#if hasIntimidation}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.demoralize" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.demoralize}}checked{{/if}} /> Demoralize</label>
                       {{/if}}
                       <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.reactiveStrike" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.reactiveStrike}}checked{{/if}} /> Reactive Strike</label>
-                      {{#if riders.breathWeapon}}
-                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.breathWeapon" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.breathWeapon}}checked{{/if}} /> {{riders.breathWeapon.name}} (DC {{riders.breathWeapon.dc}})</label>
+                      {{#if hasSpecialAbilities}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.breathWeapon" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.breathWeapon}}checked{{/if}} /> Special Abilities: {{specialAbilitiesSummary}}</label>
                       {{/if}}
                       {{#if riders.sneakAttackDice}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.sneakAttack" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.sneakAttack}}checked{{/if}} /> Sneak Attack (+{{riders.sneakAttackDice}}d6)</label>
@@ -481,8 +489,19 @@
           </select>
         </label>
         <label class="lhm-field lhm-sim-inline-field">
+          <span>Starting Resources</span>
+          <select data-field="resourceMode">
+            {{#each tool.resourceModeOptions}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="lhm-field lhm-sim-inline-field">
           <span>Seed (Optional)</span>
           <input type="text" data-field="seed" value="{{tool.seed}}" placeholder="Random" />
+        </label>
+        <label class="lhm-check-inline">
+          <input type="checkbox" data-field="allowHealing" {{#if tool.allowHealing}}checked{{/if}} /> Allow Healing
         </label>
         <label class="lhm-check-inline">
           <input type="checkbox" data-field="pcDyingRules" {{#if tool.pcDyingRules}}checked{{/if}} /> PC Dying/Wounded Rules

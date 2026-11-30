@@ -582,7 +582,12 @@ export function applyAdjustmentToSnapshot(snapshot, targetAdjustment = "normal")
     entry.spellDC += statDelta;
   }
 
-  if (copy.riders?.breathWeapon) {
+  if (Array.isArray(copy.riders?.specialAbilities) && copy.riders.specialAbilities.length > 0) {
+    for (const ab of copy.riders.specialAbilities) {
+      ab.dc += statDelta;
+    }
+    copy.riders.breathWeapon = copy.riders.specialAbilities[0];
+  } else if (copy.riders?.breathWeapon) {
     copy.riders.breathWeapon.dc += statDelta;
   }
 

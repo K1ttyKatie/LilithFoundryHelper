@@ -1,7 +1,8 @@
 /**
  * Pure PF2e Theater-of-the-Mind Monte Carlo Combat Simulation Engine & Optimal Tactical AI.
- * Supports 3-action economy, MAP, weapon traits, structured spells (damage/AoE/heal/buff/debuff),
- * IWR, Shield Block, PC Dying/Wounded rules, Reactive Strike, starting distance & speeds,
+ * Supports 3-action economy, MAP, weapon traits, hand occupancy (2H vs Shield), Shield Block feat gating,
+ * structured spells (damage/AoE/heal/buff/debuff), strict uses-per-X / frequency & prepared-slot enforcement,
+ * persistent damage ticking, IWR, PC Dying/Wounded rules, Reactive Strike, starting distance & speeds,
  * chunked non-blocking execution with AbortSignal cancellation, and sample play-by-play logs.
  */
 import {
@@ -16,6 +17,7 @@ import {
   computeDegreeProbabilities,
   createRng,
   expectedDiceValue,
+  formatParsedDice,
   hasImmunity,
   normalizeSeed,
   parseDiceFormula,
@@ -35,12 +37,28 @@ function clamp(n, lo, hi) {
   return Math.max(lo, Math.min(hi, n));
 }
 
+function doubleDiceFormulaString(formula) {
+  const parsed = parseDiceFormula(formula);
+  if (!parsed.valid) return formula;
+  return formatParsedDice({
+    terms: parsed.terms.map((t) => ({ count: t.count * 2, faces: t.faces })),
+    flat: parsed.flat * 2
+  });
+}
+
+function isHealingAllowed(unit, options) {
+  if (options.allowHealing === false) return false;
+  if (unit.tactics?.allowHealing === false) return false;
+  return true;
+}
+
 /**
  * Instantiate runtime combatants for a single trial from roster entries.
  */
 function instantiateSide(rosterEntries, side, options) {
   const units = [];
   const startDist = Math.max(0, Number(options.startingDistance ?? 30));
+  const useCurrentResources = options.resourceMode === "current";
 
   for (const entry of rosterEntries ?? []) {
     const qty = clamp(Math.round(Number(entry.quantity ?? 1)), 1, 20);
@@ -55,25 +73,40 @@ function instantiateSide(rosterEntries, side, options) {
     const dmgBonusParsed = parseDiceFormula(overrides.damageBonusFormula || "");
     const dmgBonusFormula = dmgBonusParsed.valid && dmgBonusParsed.normalized !== "0" ? dmgBonusParsed.normalized : "";
 
-    const enabledStrikeSet = new Set(Array.isArray(cfg.enabledStrikeIds) ? cfg.enabledStrikeIds : []);
-    let strikes = adjusted.strikes ?? [];
-    if (cfg.weaponMode === "custom" && enabledStrikeSet.size > 0) {
-      const filtered = strikes.filter((s) => enabledStrikeSet.has(s.id));
-      if (filtered.length > 0) strikes = filtered;
+    const allStrikes = adjusted.strikes ?? [];
+    let strikes = allStrikes;
+    if (cfg.weaponMode === "custom") {
+      const enabledStrikeSet = new Set(Array.isArray(cfg.enabledStrikeIds) ? cfg.enabledStrikeIds : []);
+      strikes = allStrikes.filter((s) => enabledStrikeSet.has(s.id));
+    } else {
+      // Optimal mode uses ready/equipped weapons only (never stowed/dropped inventory items)
+      const ready = allStrikes.filter((s) => s.enabledByDefault !== false);
+      strikes = ready.length > 0 ? ready : allStrikes;
     }
 
     const spellMode = cfg.spellMode || "none";
-    const enabledSpellSet = new Set(Array.isArray(cfg.enabledSpellIds) ? cfg.enabledSpellIds : []);
+    const hasExplicitSpellList = Array.isArray(cfg.enabledSpellIds);
+    const enabledSpellSet = new Set(hasExplicitSpellList ? cfg.enabledSpellIds : []);
+    const healingEnabled = options.allowHealing !== false && tactics.allowHealing !== false;
+
     let spells = [];
     if (spellMode !== "none") {
       spells = (adjusted.spells ?? []).filter((sp) => {
-        if (enabledSpellSet.size > 0 && !enabledSpellSet.has(sp.id)) return false;
+        // CRITICAL: If enabledSpellIds is explicitly provided (even when empty []), strictly honor it!
+        if (hasExplicitSpellList && !enabledSpellSet.has(sp.id)) return false;
+        if (!healingEnabled && sp.role === "heal") return false;
         if (spellMode === "cantrips-focus" && !sp.isCantrip && !sp.isFocus) return false;
         return true;
       });
     }
 
     const entryMap = new Map((adjusted.spellcasting ?? []).map((e) => [e.id, e]));
+    const specialAbilities =
+      Array.isArray(adjusted.riders?.specialAbilities) && adjusted.riders.specialAbilities.length > 0
+        ? adjusted.riders.specialAbilities
+        : adjusted.riders?.breathWeapon
+          ? [adjusted.riders.breathWeapon]
+          : [];
 
     for (let i = 0; i < qty; i++) {
       const displayName = qty > 1 ? `${adjusted.name} #${i + 1}` : adjusted.name;
@@ -83,23 +116,56 @@ function instantiateSide(rosterEntries, side, options) {
           ? strikes.every((s) => s.isRanged)
           : spells.length > 0;
 
-      // 1D lane position: Party melee at 0, Party backline at -10; Enemy melee at startDist, backline at startDist+10
       let pos = 0;
       if (startDist > 0) {
         if (side === "party") pos = isRangedRole ? -10 : 0;
         else pos = isRangedRole ? startDist + 10 : startDist;
       }
 
-      // Deep-clone spell slots & innate/prepared remaining counts per combatant
+      // Deep-clone spell slots, prepared counts, innate uses, and per-spell frequency limits
       const slotsRemaining = {};
       for (const sc of adjusted.spellcasting ?? []) {
-        slotsRemaining[sc.id] = { ...(sc.slots ?? {}) };
+        const srcSlots = useCurrentResources && sc.slotsCurrent ? sc.slotsCurrent : sc.slots;
+        slotsRemaining[sc.id] = { ...(srcSlots ?? {}) };
       }
+
       const preparedRemaining = {};
       const innateRemaining = {};
+      const spellUsesRemaining = {};
       for (const sp of spells) {
-        if (sp.preparedCount) preparedRemaining[sp.id] = sp.preparedCount;
-        if (sp.innateUses) innateRemaining[sp.id] = sp.innateUses;
+        if (sp.isPreparedSlot || sp.preparedCount !== undefined) {
+          const cnt = useCurrentResources && sp.preparedCurrentCount !== undefined
+            ? sp.preparedCurrentCount
+            : (sp.preparedCount ?? 0);
+          preparedRemaining[sp.id] = Math.max(0, cnt);
+        }
+        if (sp.innateUses !== undefined && !sp.isInnateAtWill) {
+          const cnt = useCurrentResources && sp.innateCurrentUses !== undefined
+            ? sp.innateCurrentUses
+            : sp.innateUses;
+          innateRemaining[sp.id] = Math.max(0, cnt);
+        }
+        if (sp.frequency?.kind === "per-encounter" && sp.frequency.max !== null) {
+          const cnt = useCurrentResources && sp.frequency.current !== null
+            ? sp.frequency.current
+            : sp.frequency.max;
+          spellUsesRemaining[sp.id] = Math.max(0, cnt);
+        }
+      }
+
+      const abilityUsesRemaining = {};
+      const abilityCooldown = {};
+      for (const ab of specialAbilities) {
+        const abId = ab.id || ab.name;
+        abilityCooldown[abId] = 0;
+        if (ab.usesMax !== null && ab.usesMax !== undefined) {
+          const cnt = useCurrentResources && ab.usesCurrent !== null && ab.usesCurrent !== undefined
+            ? ab.usesCurrent
+            : ab.usesMax;
+          abilityUsesRemaining[abId] = Math.max(0, cnt);
+        } else {
+          abilityUsesRemaining[abId] = Infinity;
+        }
       }
 
       const shieldState = adjusted.shield
@@ -110,7 +176,17 @@ function instantiateSide(rosterEntries, side, options) {
           }
         : null;
 
-      const startHp = Math.max(1, Math.round((adjusted.maxHp * startHpPct) / 100));
+      const baseHp = useCurrentResources ? Math.min(adjusted.maxHp, adjusted.currentHp ?? adjusted.maxHp) : adjusted.maxHp;
+      const startHp = Math.max(1, Math.round((baseHp * startHpPct) / 100));
+      const startFocus = useCurrentResources
+        ? Math.max(0, adjusted.focusCurrent ?? adjusted.focusMax ?? 0)
+        : Math.max(0, adjusted.focusMax ?? 0);
+
+      const bmFreq = adjusted.riders?.battleMedicineFreq;
+      const battleMedicineUsesRemaining =
+        bmFreq?.kind === "per-encounter" && bmFreq.max !== null
+          ? Math.max(0, useCurrentResources && bmFreq.current !== null ? bmFreq.current : bmFreq.max)
+          : Infinity;
 
       units.push({
         runtimeId,
@@ -137,8 +213,13 @@ function instantiateSide(rosterEntries, side, options) {
         slotsRemaining,
         preparedRemaining,
         innateRemaining,
-        focusPoints: adjusted.focusMax || 0,
+        spellUsesRemaining,
+        spellUsesThisTurn: {},
+        focusPoints: startFocus,
         riders: adjusted.riders ?? {},
+        specialAbilities,
+        abilityUsesRemaining,
+        abilityCooldown,
         tactics: { ...tactics },
         atkOverride,
         dmgBonusFormula,
@@ -172,14 +253,15 @@ function instantiateSide(rosterEntries, side, options) {
         statusPenaltyRounds: 0,
         persistentDamage: [],
         demoralizedBy: new Set(),
-        battleMedicineUsed: false,
-        breathCooldown: 0,
+        battleMedicineTargets: new Set(),
+        battleMedicineUsesRemaining,
         needsReload: new Set(),
         reactionAvailable: true,
         attacksMadeThisTurn: 0,
         lastAttackMissed: false,
         lastTargetId: null,
         flurryUsedThisTurn: false,
+        usedTwoHandedThisTurn: false,
 
         // Trial telemetry
         damageDealt: 0,
@@ -241,11 +323,7 @@ function getEffectiveSpellAttack(unit, entryId, mapStep = 0) {
   return base + unit.statusAttackBonus - unit.statusPenaltyAttack - unit.frightened - mapPen;
 }
 
-function isFlankedAgainst(attacker, target, allUnits, options) {
-  if (!attacker.tactics.flanking) return false;
-  if (options.flankingMode === "never") return false;
-  if (options.flankingMode === "always") return true;
-  // Auto flanking: at least 2 conscious allies on attacker's side are in melee proximity (<= 10 ft) of target
+function hasMeleeFlankPosition(attacker, target, allUnits) {
   let engagedAllies = 0;
   for (const ally of allUnits) {
     if (ally.side !== attacker.side || !isActive(ally)) continue;
@@ -253,6 +331,24 @@ function isFlankedAgainst(attacker, target, allUnits, options) {
     if (engagedAllies >= 2) return true;
   }
   return false;
+}
+
+function isFlankedForEV(attacker, target, allUnits, options) {
+  if (!attacker.tactics.flanking) return false;
+  if (options.flankingMode === "never") return false;
+  if (options.flankingMode === "always") return true;
+  return hasMeleeFlankPosition(attacker, target, allUnits);
+}
+
+function resolveFlankedOnRoll(attacker, target, allUnits, options, rng) {
+  if (!attacker.tactics.flanking) return false;
+  if (options.flankingMode === "never") return false;
+  if (options.flankingMode === "always") return true;
+  if (!hasMeleeFlankPosition(attacker, target, allUnits)) return false;
+  if (options.flankingMode === "realistic") {
+    return rng() < 0.5;
+  }
+  return true;
 }
 
 function getStridesNeeded(unit, targetPos, requiredRange) {
@@ -272,25 +368,32 @@ function moveToward(unit, targetPos, requiredRange, strides) {
   unit.pos += Math.sign(delta) * moveAmt;
 }
 
-function moveAway(unit, threatPos, strides = 1) {
-  const stepDist = strides * Math.max(5, unit.speed);
-  const dir = unit.pos <= threatPos ? -1 : 1;
-  unit.pos += dir * stepDist;
-}
-
 function canCastSpell(unit, spell) {
+  // Check explicit per-encounter / per-round frequency cap first
+  if (spell.frequency?.kind === "per-encounter" && spell.frequency.max !== null) {
+    if ((unit.spellUsesRemaining[spell.id] ?? 0) <= 0) return false;
+  }
+  if (spell.frequency?.kind === "per-round" && spell.frequency.perRoundMax !== null) {
+    if ((unit.spellUsesThisTurn[spell.id] ?? 0) >= spell.frequency.perRoundMax) return false;
+  }
+
   if (spell.isCantrip) return true;
   if (spell.isFocus) return unit.focusPoints > 0;
+
   const entry = unit.spellEntries.get(spell.entryId);
   if (!entry) return false;
+
   if (entry.prepType === "innate") {
+    if (spell.isInnateAtWill) return true;
     return (unit.innateRemaining[spell.id] ?? 0) > 0;
   }
-  if (entry.prepType === "prepared" && spell.preparedCount) {
+
+  // Strictly enforce prepared slot remaining count (even when 0!)
+  if (spell.isPreparedSlot || spell.preparedCount !== undefined || (entry.prepType === "prepared" && entry.hasPreparedSlotTable)) {
     return (unit.preparedRemaining[spell.id] ?? 0) > 0;
   }
+
   const slotMap = unit.slotsRemaining[spell.entryId] ?? {};
-  // Spontaneous / general slot check: find lowest available slot >= castRank
   for (let r = spell.castRank; r <= 10; r++) {
     if ((slotMap[r] ?? 0) > 0) return true;
   }
@@ -298,21 +401,34 @@ function canCastSpell(unit, spell) {
 }
 
 function consumeSpellResource(unit, spell) {
+  if (spell.frequency?.kind === "per-encounter" && spell.frequency.max !== null) {
+    unit.spellUsesRemaining[spell.id] = Math.max(0, (unit.spellUsesRemaining[spell.id] ?? 0) - 1);
+  }
+  if (spell.frequency?.kind === "per-round" && spell.frequency.perRoundMax !== null) {
+    unit.spellUsesThisTurn[spell.id] = (unit.spellUsesThisTurn[spell.id] ?? 0) + 1;
+  }
+
   if (spell.isCantrip) return;
   if (spell.isFocus) {
     unit.focusPoints = Math.max(0, unit.focusPoints - 1);
     return;
   }
+
   const entry = unit.spellEntries.get(spell.entryId);
   if (!entry) return;
+
   if (entry.prepType === "innate") {
-    unit.innateRemaining[spell.id] = Math.max(0, (unit.innateRemaining[spell.id] ?? 1) - 1);
+    if (!spell.isInnateAtWill) {
+      unit.innateRemaining[spell.id] = Math.max(0, (unit.innateRemaining[spell.id] ?? 0) - 1);
+    }
     return;
   }
-  if (entry.prepType === "prepared" && spell.preparedCount) {
-    unit.preparedRemaining[spell.id] = Math.max(0, (unit.preparedRemaining[spell.id] ?? 1) - 1);
+
+  if (spell.isPreparedSlot || spell.preparedCount !== undefined || (entry.prepType === "prepared" && entry.hasPreparedSlotTable)) {
+    unit.preparedRemaining[spell.id] = Math.max(0, (unit.preparedRemaining[spell.id] ?? 0) - 1);
     return;
   }
+
   const slotMap = unit.slotsRemaining[spell.entryId] ?? {};
   for (let r = spell.castRank; r <= 10; r++) {
     if ((slotMap[r] ?? 0) > 0) {
@@ -342,7 +458,6 @@ function buildStrikeInstances(attacker, strike, { flanked = false, viciousExtraD
     return { ...inst, formula };
   });
 
-  // Sneak Attack precision dice when target is Off-Guard (flanked)
   if (flanked && attacker.tactics.sneakAttack && (attacker.riders?.sneakAttackDice ?? 0) > 0) {
     const baseType = instances[0]?.type || "piercing";
     instances.push({
@@ -354,7 +469,6 @@ function buildStrikeInstances(attacker, strike, { flanked = false, viciousExtraD
     });
   }
 
-  // Manual bonus damage override
   if (attacker.dmgBonusFormula) {
     instances.push({
       formula: attacker.dmgBonusFormula,
@@ -372,8 +486,10 @@ function buildStrikeInstances(attacker, strike, { flanked = false, viciousExtraD
  * Compute expected post-IWR damage of a Strike against a specific target.
  */
 function estimateStrikeEV(attacker, strike, target, allUnits, options, { mapStep = 0, viciousExtraDice = 0, mapOverridePenalty = null } = {}) {
-  const flanked = !strike.isRanged && isFlankedAgainst(attacker, target, allUnits, options);
-  const effAc = getEffectiveAC(target, { flanked });
+  const flanked = !strike.isRanged && isFlankedForEV(attacker, target, allUnits, options);
+  const effAc = getEffectiveAC(target, { flanked: flanked && options.flankingMode !== "realistic" });
+  const effAcRealistic =
+    flanked && options.flankingMode === "realistic" ? effAc - 1 : effAc;
 
   const mapStepClamped = Math.min(2, Math.max(0, mapStep));
   const mapPenalty =
@@ -385,7 +501,7 @@ function estimateStrikeEV(attacker, strike, target, allUnits, options, { mapStep
   let rangePenalty = 0;
   if (strike.isRanged && strike.rangeIncrement > 0 && dist > strike.rangeIncrement) {
     const increments = Math.floor((dist - 1) / strike.rangeIncrement);
-    if (increments > 5) return 0; // Beyond max 6 range increments
+    if (increments > 5) return 0;
     rangePenalty = increments * 2;
   }
 
@@ -405,25 +521,27 @@ function estimateStrikeEV(attacker, strike, target, allUnits, options, { mapStep
     mapPenalty -
     rangePenalty;
 
-  const probs = computeDegreeProbabilities(effAtk, effAc);
+  const probs = computeDegreeProbabilities(effAtk, effAcRealistic);
   const instances = buildStrikeInstances(attacker, strike, { flanked, viciousExtraDice, mapStep: mapStepClamped });
   const critImmune = hasImmunity(target.iwr, "critical-hits");
 
   const hitInsts = instances.map((inst) => ({
     ...inst,
-    amount: expectedDiceValue(inst.formula, { minResult: 1 })
+    // Persistent damage ticks ~2.5 rounds on average (DC 15 flat check = 30% stop/round)
+    amount: expectedDiceValue(inst.formula, { minResult: 1 }) * (inst.category === "persistent" ? 2.2 : 1)
   }));
   const critInsts = instances.map((inst, idx) => ({
     ...inst,
-    amount: critImmune
-      ? expectedDiceValue(inst.formula, { minResult: 1 })
-      : expectedDiceValue(inst.formula, {
-          double: true,
-          deadlyDie: idx === 0 ? strike.deadlyDie : 0,
-          deadlyDiceCount: strike.deadlyDiceCount || 1,
-          fatalDie: idx === 0 ? strike.fatalDie : 0,
-          minResult: 1
-        })
+    amount:
+      (critImmune
+        ? expectedDiceValue(inst.formula, { minResult: 1 })
+        : expectedDiceValue(inst.formula, {
+            double: true,
+            deadlyDie: idx === 0 ? strike.deadlyDie : 0,
+            deadlyDiceCount: strike.deadlyDiceCount || 1,
+            fatalDie: idx === 0 ? strike.fatalDie : 0,
+            minResult: 1
+          })) * (inst.category === "persistent" ? 2.2 : 1)
   }));
 
   const evHit = applyIWR(hitInsts, target.iwr).total;
@@ -431,9 +549,6 @@ function estimateStrikeEV(attacker, strike, target, allUnits, options, { mapStep
   return probs[DEGREE.SUCCESS] * evHit + probs[DEGREE.CRIT_SUCCESS] * evCrit;
 }
 
-/**
- * Estimate number of targets hit by a spell given encounter clustering.
- */
 function estimateSpellTargets(spell, enemies, options) {
   if (enemies.length === 0) return [];
   if (spell.maxTargets <= 1) return [enemies[0]];
@@ -446,17 +561,40 @@ function estimateSpellTargets(spell, enemies, options) {
 }
 
 /**
- * Apply damage to a defender, handling temp HP, Shield Block reaction, PC Dying/Wounded rules, and logging.
+ * Apply or upgrade persistent damage on a defender (keeps highest EV per damage type per PF2e RAW).
+ */
+function addPersistentDamage(target, formula, type, sourceUnit, { logLines, round }) {
+  if (!isAlive(target)) return;
+  if (hasImmunity(target.iwr, type)) return;
+  const normType = String(type || "bleed").toLowerCase();
+  const newEv = expectedDiceValue(formula);
+  const existing = target.persistentDamage.find((p) => p.type === normType);
+  if (existing) {
+    if (newEv > expectedDiceValue(existing.formula)) {
+      existing.formula = formula;
+      existing.sourceUnit = sourceUnit;
+    }
+  } else {
+    target.persistentDamage.push({ formula, type: normType, sourceUnit });
+    if (logLines) {
+      logLines.push(`R${round}: ${target.name} takes ${formula} persistent ${normType} damage`);
+    }
+  }
+}
+
+/**
+ * Apply damage to a defender, handling temp HP, feat-gated Shield Block reaction, PC Dying/Wounded rules, and logging.
  */
 function applyDamageToTarget(attacker, target, rawInstances, { isCrit = false, isPhysical = false, rng, options, logLines, round, label }) {
   const iwrRes = applyIWR(rawInstances, target.iwr);
   let finalDmg = iwrRes.total;
   let shieldNote = "";
 
-  // Shield Block reaction on significant physical hit when shield is raised
+  // Shield Block ONLY triggers if the combatant actually has Shield Block enabled/feated!
   if (
     finalDmg > 0 &&
     isPhysical &&
+    target.tactics?.shieldBlock &&
     target.reactionAvailable &&
     target.shield?.raised &&
     !target.shield.broken &&
@@ -468,7 +606,6 @@ function applyDamageToTarget(attacker, target, rawInstances, { isCrit = false, i
     shieldNote = ` [Shield Block -${sb.blocked}${sb.brokenNow ? ", shield BROKEN!" : ""}]`;
   }
 
-  // Absorb via temp HP first
   if (finalDmg > 0 && target.tempHp > 0) {
     const absorbed = Math.min(target.tempHp, finalDmg);
     target.tempHp -= absorbed;
@@ -554,7 +691,7 @@ function applyHealingToTarget(healer, target, amount, { logLines, round, label }
 }
 
 /**
- * Execute a single Strike (used for normal Strikes, Flurry, Double Slice, Vicious Swing, and Reactive Strike).
+ * Execute a single Strike (separating instant damage from persistent damage per PF2e RAW).
  */
 function executeStrike(
   attacker,
@@ -563,12 +700,16 @@ function executeStrike(
   allUnits,
   { rng, options, logLines, round, mapStepOverride = null, mapPenaltyOverride = null, viciousExtraDice = 0, countTowardMap = true, tag = "" }
 ) {
+  if (strike.hands === 2) {
+    attacker.usedTwoHandedThisTurn = true;
+  }
+
   const mapStep = mapStepOverride !== null ? mapStepOverride : attacker.attacksMadeThisTurn;
   const mapStepClamped = Math.min(2, Math.max(0, mapStep));
   const mapPenalty =
     mapPenaltyOverride !== null ? mapPenaltyOverride : mapStepClamped * (strike.agile ? 4 : 5);
 
-  const flanked = !strike.isRanged && isFlankedAgainst(attacker, target, allUnits, options);
+  const flanked = !strike.isRanged && resolveFlankedOnRoll(attacker, target, allUnits, options, rng);
   const effAc = getEffectiveAC(target, { flanked });
 
   const dist = getDistance(attacker, target);
@@ -628,19 +769,30 @@ function executeStrike(
     mapStep: mapStepClamped
   });
 
-  const rolled = instances.map((inst, idx) => ({
+  const instantInstances = [];
+  const persistentInstances = [];
+  for (let idx = 0; idx < instances.length; idx++) {
+    const inst = instances[idx];
+    if (inst.category === "persistent") {
+      persistentInstances.push(inst);
+    } else {
+      instantInstances.push({ inst, isPrimary: idx === 0 });
+    }
+  }
+
+  const rolled = instantInstances.map(({ inst, isPrimary }) => ({
     ...inst,
     amount: rollDiceFormula(inst.formula, rng, {
       double: effectiveCrit,
-      deadlyDie: idx === 0 && effectiveCrit ? strike.deadlyDie : 0,
+      deadlyDie: isPrimary && effectiveCrit ? strike.deadlyDie : 0,
       deadlyDiceCount: strike.deadlyDiceCount || 1,
-      fatalDie: idx === 0 && effectiveCrit ? strike.fatalDie : 0,
+      fatalDie: isPrimary && effectiveCrit ? strike.fatalDie : 0,
       minResult: 1
     })
   }));
 
-  const isPhysical = ["bludgeoning", "piercing", "slashing"].includes(instances[0]?.type);
-  return applyDamageToTarget(attacker, target, rolled, {
+  const isPhysical = ["bludgeoning", "piercing", "slashing"].includes(instantInstances[0]?.inst?.type);
+  const dealt = applyDamageToTarget(attacker, target, rolled, {
     isCrit: effectiveCrit,
     isPhysical,
     rng,
@@ -649,11 +801,15 @@ function executeStrike(
     round,
     label: `${labelPrefix} [${check.total} vs AC ${effAc}: ${DEGREE_LABELS[check.degree]}]`
   });
+
+  for (const pInst of persistentInstances) {
+    const pFormula = effectiveCrit ? doubleDiceFormulaString(pInst.formula) : pInst.formula;
+    addPersistentDamage(target, pFormula, pInst.type, attacker, { logLines, round });
+  }
+
+  return dealt;
 }
 
-/**
- * Trigger an adjacent enemy's Reactive Strike (if eligible) when actor casts a spell or Strides away.
- */
 function triggerReactiveStrikes(provoker, allUnits, { rng, options, logLines, round, triggerReason }) {
   for (const foe of allUnits) {
     if (foe.side === provoker.side || !isActive(foe)) continue;
@@ -676,14 +832,10 @@ function triggerReactiveStrikes(provoker, allUnits, { rng, options, logLines, ro
   }
 }
 
-/**
- * Order living enemy targets according to encounter focus policy.
- */
 function prioritizeTargets(attacker, enemies, options) {
   if (options.targetPolicy === "spread") {
     return [...enemies].sort((a, b) => getDistance(attacker, a) - getDistance(attacker, b) || a.hp - b.hp);
   }
-  // Focus-fire: prioritize lowest HP / wounded targets that can be eliminated quickly
   return [...enemies].sort((a, b) => {
     const scoreA = (a.hp / Math.max(1, a.maxHp)) * 0.6 + (a.hp / 100) * 0.4 + getDistance(attacker, a) * 0.002;
     const scoreB = (b.hp / Math.max(1, b.maxHp)) * 0.6 + (b.hp / 100) * 0.4 + getDistance(attacker, b) * 0.002;
@@ -691,9 +843,6 @@ function prioritizeTargets(attacker, enemies, options) {
   });
 }
 
-/**
- * Evaluate all legal candidate actions for a combatant and pick the highest-EV optimal play.
- */
 function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
   const livingEnemies = allUnits.filter((u) => u.side !== unit.side && isActive(u));
   if (livingEnemies.length === 0) return null;
@@ -715,61 +864,66 @@ function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
     });
   }
 
-  // 2. Emergency Healing (Spells + Battle Medicine)
-  const injuredAllies = [...downedAllies, ...livingAllies.filter((a) => a.hp < a.maxHp * 0.55)].sort((a, b) => {
-    if (a.unconscious !== b.unconscious) return a.unconscious ? -1 : 1;
-    return a.hp / a.maxHp - b.hp / b.maxHp;
-  });
+  // 2. Emergency Healing (strictly gated by BOTH encounter allowHealing AND actor allowHealing)
+  if (isHealingAllowed(unit, options)) {
+    const injuredAllies = [...downedAllies, ...livingAllies.filter((a) => a.hp < a.maxHp * 0.55)].sort((a, b) => {
+      if (a.unconscious !== b.unconscious) return a.unconscious ? -1 : 1;
+      return a.hp / a.maxHp - b.hp / b.maxHp;
+    });
 
-  if (injuredAllies.length > 0) {
-    const patient = injuredAllies[0];
-    const urgencyMult = patient.unconscious ? 3.5 : patient.hp < patient.maxHp * 0.3 ? 1.8 : 1.0;
+    if (injuredAllies.length > 0) {
+      // Battle Medicine (1A, 1/day per target + frequency cap)
+      if (
+        unit.tactics.battleMedicine &&
+        unit.battleMedicineUsesRemaining > 0 &&
+        typeof unit.skills.medicine === "number" &&
+        actionsLeft >= 1
+      ) {
+        const bmPatient = injuredAllies.find((p) => !unit.battleMedicineTargets.has(p.runtimeId));
+        if (bmPatient) {
+          const strides = getStridesNeeded(unit, bmPatient.pos, 5);
+          if (strides + 1 <= actionsLeft) {
+            const urgencyMult = bmPatient.unconscious ? 3.5 : bmPatient.hp < bmPatient.maxHp * 0.3 ? 1.8 : 1.0;
+            const dc = unit.level >= 7 ? 20 : 15;
+            const probs = computeDegreeProbabilities(unit.skills.medicine, dc);
+            const baseHeal = dc === 20 ? 19 : 9;
+            const evHeal = probs[DEGREE.SUCCESS] * baseHeal + probs[DEGREE.CRIT_SUCCESS] * (baseHeal + 9);
+            candidates.push({
+              kind: "battle-medicine",
+              actionCost: strides + 1,
+              strides,
+              target: bmPatient,
+              dc,
+              score: (evHeal * urgencyMult) / (strides + 1),
+              label: "Battle Medicine"
+            });
+          }
+        }
+      }
 
-    // Battle Medicine (1A)
-    if (
-      unit.tactics.battleMedicine &&
-      !unit.battleMedicineUsed &&
-      typeof unit.skills.medicine === "number" &&
-      actionsLeft >= 1
-    ) {
-      const strides = getStridesNeeded(unit, patient.pos, 5);
-      if (strides + 1 <= actionsLeft) {
-        const dc = unit.level >= 7 ? 20 : 15;
-        const probs = computeDegreeProbabilities(unit.skills.medicine, dc);
-        const baseHeal = dc === 20 ? 19 : 9;
-        const evHeal = probs[DEGREE.SUCCESS] * baseHeal + probs[DEGREE.CRIT_SUCCESS] * (baseHeal + 9);
+      // Healing spells
+      const patient = injuredAllies[0];
+      const urgencyMult = patient.unconscious ? 3.5 : patient.hp < patient.maxHp * 0.3 ? 1.8 : 1.0;
+      for (const sp of unit.spells) {
+        if (sp.role !== "heal" || !canCastSpell(unit, sp)) continue;
+        const strides = getStridesNeeded(unit, patient.pos, sp.rangeFt || 30);
+        const totalCost = strides + sp.actionCost;
+        if (totalCost > actionsLeft) continue;
+        const evHeal = Math.min(patient.maxHp - patient.hp + (patient.unconscious ? 15 : 0), expectedDiceValue(sp.healFormula));
         candidates.push({
-          kind: "battle-medicine",
-          actionCost: strides + 1,
+          kind: "spell-heal",
+          actionCost: totalCost,
           strides,
+          spell: sp,
           target: patient,
-          dc,
-          score: (evHeal * urgencyMult) / (strides + 1),
-          label: "Battle Medicine"
+          score: (evHeal * urgencyMult) / totalCost,
+          label: sp.name
         });
       }
     }
-
-    // Healing spells
-    for (const sp of unit.spells) {
-      if (sp.role !== "heal" || !canCastSpell(unit, sp)) continue;
-      const strides = getStridesNeeded(unit, patient.pos, sp.rangeFt || 30);
-      const totalCost = strides + sp.actionCost;
-      if (totalCost > actionsLeft) continue;
-      const evHeal = Math.min(patient.maxHp - patient.hp + (patient.unconscious ? 15 : 0), expectedDiceValue(sp.healFormula));
-      candidates.push({
-        kind: "spell-heal",
-        actionCost: totalCost,
-        strides,
-        spell: sp,
-        target: patient,
-        score: (evHeal * urgencyMult) / totalCost,
-        label: sp.name
-      });
-    }
   }
 
-  // 3. Buff & Debuff Spells (high priority in early rounds)
+  // 3. Buff & Debuff Spells
   const conservePenalty = unit.spellMode === "conserve" ? 0.55 : 1.0;
   for (const sp of unit.spells) {
     if ((sp.role !== "buff" && sp.role !== "debuff") || !canCastSpell(unit, sp)) continue;
@@ -879,29 +1033,36 @@ function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
     }
   }
 
-  // 4. Monster Breath Weapon (if available and off cooldown)
-  if (unit.tactics.breathWeapon && unit.riders?.breathWeapon && unit.breathCooldown <= 0) {
-    const bw = unit.riders.breathWeapon;
-    if (bw.actionCost <= actionsLeft) {
-      const targets = estimateSpellTargets({ maxTargets: bw.maxTargets || 3, areaSize: 30 }, prioritizedEnemies, options);
+  // 4. Monster Special Abilities (Breath Weapons, Trample, etc.) respecting uses-per-X & recharge dice
+  if (unit.tactics.breathWeapon && unit.specialAbilities.length > 0) {
+    for (const ab of unit.specialAbilities) {
+      const abId = ab.id || ab.name;
+      if ((unit.abilityCooldown[abId] ?? 0) > 0) continue;
+      if ((unit.abilityUsesRemaining[abId] ?? 0) <= 0) continue;
+      if (ab.actionCost > actionsLeft) continue;
+
+      const targets = estimateSpellTargets({ maxTargets: ab.maxTargets || 3, areaSize: ab.areaSize || 30 }, prioritizedEnemies, options);
       let totalEv = 0;
       for (const t of targets) {
-        const probs = computeDegreeProbabilities(getEffectiveSave(t, bw.save), bw.dc);
-        const baseEv = applyIWR([{ amount: expectedDiceValue(bw.formula), type: bw.damageType }], t.iwr).total;
-        totalEv += probs[DEGREE.CRIT_FAIL] * baseEv * 2 + probs[DEGREE.FAIL] * baseEv + probs[DEGREE.SUCCESS] * baseEv * 0.5;
+        const probs = computeDegreeProbabilities(getEffectiveSave(t, ab.save), ab.dc);
+        const baseEv = applyIWR([{ amount: expectedDiceValue(ab.formula), type: ab.damageType }], t.iwr).total;
+        const succMult = ab.basicSave !== false ? 0.5 : 0;
+        totalEv += probs[DEGREE.CRIT_FAIL] * baseEv * 2 + probs[DEGREE.FAIL] * baseEv + probs[DEGREE.SUCCESS] * baseEv * succMult;
       }
-      candidates.push({
-        kind: "breath-weapon",
-        actionCost: bw.actionCost,
-        breath: bw,
-        targets,
-        score: totalEv / bw.actionCost,
-        label: bw.name
-      });
+      if (totalEv > 0) {
+        candidates.push({
+          kind: "special-ability",
+          actionCost: ab.actionCost,
+          ability: ab,
+          targets,
+          score: totalEv / ab.actionCost,
+          label: ab.name
+        });
+      }
     }
   }
 
-  // 5. Damage Spells (Attack, Save, AoE, Force Barrage)
+  // 5. Damage Spells
   for (const sp of unit.spells) {
     if (!["damage-attack", "damage-save", "auto-hit"].includes(sp.role)) continue;
     if (!canCastSpell(unit, sp)) continue;
@@ -956,15 +1117,15 @@ function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
     }
   }
 
-  // 6. Weapon Strikes & Martial Activities (Flurry, Double Slice, Vicious Swing)
+  // 6. Weapon Strikes & Martial Activities (respecting 2H vs Raised Shield hand conflict)
   for (const strike of unit.strikes) {
+    if (strike.hands === 2 && unit.shield?.raised) continue;
     const reqRange = strike.isRanged ? Math.max(30, strike.rangeIncrement) : (strike.reach || 5);
     const strides = getStridesNeeded(unit, primaryTarget.pos, reqRange);
     const reloadActions = unit.needsReload.has(strike.id) ? strike.reload : 0;
     const totalCost = strides + reloadActions + 1;
 
     if (totalCost <= actionsLeft) {
-      // Simulate position after stride for accurate EV
       const origPos = unit.pos;
       if (strides > 0) moveToward(unit, primaryTarget.pos, reqRange, strides);
       const ev = estimateStrikeEV(unit, strike, primaryTarget, allUnits, options, { mapStep: unit.attacksMadeThisTurn });
@@ -983,7 +1144,6 @@ function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
         });
       }
 
-      // Flurry of Blows (1A = 2 strikes, 1/turn)
       if (
         unit.tactics.flurryOfBlows &&
         !unit.flurryUsedThisTurn &&
@@ -1006,7 +1166,6 @@ function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
         });
       }
 
-      // Vicious Swing / Power Attack (2A = +1/+2 weapon dice)
       if (unit.tactics.viciousSwing && !strike.isRanged && strides + 2 <= actionsLeft && unit.attacksMadeThisTurn === 0) {
         const extraDice = unit.level >= 10 ? 2 : 1;
         const origPos3 = unit.pos;
@@ -1027,9 +1186,8 @@ function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
     }
   }
 
-  // Double Slice (2A = two melee strikes at 0 and -2/-0 MAP when attacksMadeThisTurn === 0)
   if (unit.tactics.doubleSlice && unit.attacksMadeThisTurn === 0) {
-    const meleeStrikes = unit.strikes.filter((s) => !s.isRanged);
+    const meleeStrikes = unit.strikes.filter((s) => !s.isRanged && s.hands !== 2);
     if (meleeStrikes.length >= 1) {
       const s1 = meleeStrikes[0];
       const s2 = meleeStrikes[1] || meleeStrikes[0];
@@ -1054,15 +1212,15 @@ function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
     }
   }
 
-  // 7. Raise Shield (1A)
+  // 7. Raise Shield (1A, disallowed if already swung a 2-handed weapon this turn)
   if (
     unit.tactics.raiseShield &&
+    !unit.usedTwoHandedThisTurn &&
     unit.shield &&
     !unit.shield.raised &&
     !unit.shield.broken &&
     actionsLeft >= 1
   ) {
-    // High value as a 3rd action (when MAP is high) or when hurt
     const defensiveScore = unit.attacksMadeThisTurn >= 2 ? 7.5 : unit.hp < unit.maxHp * 0.6 ? 6.5 : 4.5;
     candidates.push({
       kind: "raise-shield",
@@ -1102,7 +1260,7 @@ function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
     }
   }
 
-  // 9. Stride closer if melee fighter couldn't reach in remaining actions
+  // 9. Stride closer if melee fighter couldn't reach
   if (candidates.length === 0 && actionsLeft >= 1) {
     const nearest = [...livingEnemies].sort((a, b) => getDistance(unit, a) - getDistance(unit, b))[0];
     if (nearest && getDistance(unit, nearest) > 5) {
@@ -1121,14 +1279,10 @@ function pickOptimalCandidate(unit, allUnits, actionsLeft, round, options) {
   return candidates[0];
 }
 
-/**
- * Execute a chosen candidate action on the combatant's turn.
- */
 function executeCandidate(unit, cand, allUnits, { rng, options, logLines, round }) {
   unit.actionsSpent += cand.actionCost;
   unit.actionCounts[cand.label] = (unit.actionCounts[cand.label] || 0) + 1;
 
-  // Handle closing Stride before main action if needed
   if (cand.strides > 0 && cand.target) {
     const reqRange =
       cand.kind === "spell-damage" || cand.kind === "spell-heal" || cand.kind === "spell-debuff"
@@ -1186,7 +1340,10 @@ function executeCandidate(unit, cand, allUnits, { rng, options, logLines, round 
     }
 
     case "battle-medicine": {
-      unit.battleMedicineUsed = true;
+      unit.battleMedicineTargets.add(cand.target.runtimeId);
+      if (Number.isFinite(unit.battleMedicineUsesRemaining)) {
+        unit.battleMedicineUsesRemaining = Math.max(0, unit.battleMedicineUsesRemaining - 1);
+      }
       const chk = rollCheck(unit.skills.medicine, cand.dc, rng);
       let amt = 0;
       if (chk.degree === DEGREE.CRIT_SUCCESS) amt = rollDiceFormula(cand.dc === 20 ? "4d8+10" : "4d8", rng);
@@ -1225,7 +1382,7 @@ function executeCandidate(unit, cand, allUnits, { rng, options, logLines, round 
         viciousExtraDice: cand.extraDice,
         tag: "Vicious Swing"
       });
-      unit.attacksMadeThisTurn += 1; // Vicious Swing counts as 2 attacks for MAP per RAW
+      unit.attacksMadeThisTurn += 1;
       break;
     }
 
@@ -1251,29 +1408,38 @@ function executeCandidate(unit, cand, allUnits, { rng, options, logLines, round 
       break;
     }
 
-    case "breath-weapon": {
-      const bw = cand.breath;
-      unit.breathCooldown = bw.rechargeRounds || 3;
+    case "special-ability": {
+      const ab = cand.ability;
+      const abId = ab.id || ab.name;
+      if (Number.isFinite(unit.abilityUsesRemaining[abId])) {
+        unit.abilityUsesRemaining[abId] = Math.max(0, unit.abilityUsesRemaining[abId] - 1);
+      }
+      if (ab.rechargeDice) {
+        unit.abilityCooldown[abId] = Math.max(1, rollDiceFormula(ab.rechargeDice, rng, { minResult: 1 }));
+      } else if (ab.rechargeRounds > 0) {
+        unit.abilityCooldown[abId] = ab.rechargeRounds;
+      }
+
       for (const t of cand.targets) {
         if (!isActive(t)) continue;
-        const chk = rollCheck(getEffectiveSave(t, bw.save), bw.dc, rng);
-        if (chk.degree === DEGREE.CRIT_SUCCESS) {
-          if (logLines) logLines.push(`R${round}: ${unit.name} [${bw.name}] -> ${t.name} Crit Saves!`);
+        const chk = rollCheck(getEffectiveSave(t, ab.save), ab.dc, rng);
+        if (chk.degree === DEGREE.CRIT_SUCCESS || (chk.degree === DEGREE.SUCCESS && ab.basicSave === false)) {
+          if (logLines) logLines.push(`R${round}: ${unit.name} [${ab.name}] -> ${t.name} saves (${DEGREE_LABELS[chk.degree]})`);
           continue;
         }
-        const amt = rollDiceFormula(bw.formula, rng, {
+        const amt = rollDiceFormula(ab.formula, rng, {
           double: chk.degree === DEGREE.CRIT_FAIL,
-          half: chk.degree === DEGREE.SUCCESS,
+          half: chk.degree === DEGREE.SUCCESS && ab.basicSave !== false,
           minResult: 1
         });
-        applyDamageToTarget(unit, t, [{ amount: amt, type: bw.damageType, isArea: true, traits: ["area-damage"] }], {
+        applyDamageToTarget(unit, t, [{ amount: amt, type: ab.damageType, isArea: true, traits: ["area-damage"] }], {
           isCrit: chk.degree === DEGREE.CRIT_FAIL,
           isPhysical: false,
           rng,
           options,
           logLines,
           round,
-          label: `${unit.name} [${bw.name}, ${t.name} ${DEGREE_LABELS[chk.degree]}]`
+          label: `${unit.name} [${ab.name}, ${t.name} ${DEGREE_LABELS[chk.degree]}]`
         });
       }
       break;
@@ -1404,19 +1570,26 @@ function executeCandidate(unit, cand, allUnits, { rng, options, logLines, round 
           if (logLines) logLines.push(`R${round}: ${unit.name} casts ${sp.name} at ${cand.target.name} (${chk.total} vs AC ${effAc}: ${DEGREE_LABELS[chk.degree]})`);
         } else {
           const isCrit = chk.degree === DEGREE.CRIT_SUCCESS && !hasImmunity(cand.target.iwr, "critical-hits");
-          const rolled = sp.damageInstances.map((d) => ({
+          const instant = sp.damageInstances.filter((d) => d.category !== "persistent");
+          const persist = sp.damageInstances.filter((d) => d.category === "persistent");
+          const rolled = instant.map((d) => ({
             ...d,
             amount: rollDiceFormula(d.formula, rng, { double: isCrit, minResult: 1 })
           }));
-          applyDamageToTarget(unit, cand.target, rolled, {
-            isCrit,
-            isPhysical: false,
-            rng,
-            options,
-            logLines,
-            round,
-            label: `${unit.name} casts ${sp.name} [${chk.total} vs AC ${effAc}: ${DEGREE_LABELS[chk.degree]}]`
-          });
+          if (rolled.length > 0) {
+            applyDamageToTarget(unit, cand.target, rolled, {
+              isCrit,
+              isPhysical: false,
+              rng,
+              options,
+              logLines,
+              round,
+              label: `${unit.name} casts ${sp.name} [${chk.total} vs AC ${effAc}: ${DEGREE_LABELS[chk.degree]}]`
+            });
+          }
+          for (const p of persist) {
+            addPersistentDamage(cand.target, isCrit ? doubleDiceFormulaString(p.formula) : p.formula, p.type, unit, { logLines, round });
+          }
         }
       } else if (sp.role === "damage-save") {
         const enemies = prioritizeTargets(unit, allUnits.filter((u) => u.side !== unit.side && isActive(u)), options);
@@ -1431,19 +1604,28 @@ function executeCandidate(unit, cand, allUnits, { rng, options, logLines, round 
           }
           const isCritFail = chk.degree === DEGREE.CRIT_FAIL;
           const isHalf = chk.degree === DEGREE.SUCCESS && sp.basicSave !== false;
-          const rolled = sp.damageInstances.map((d) => ({
+          const instant = sp.damageInstances.filter((d) => d.category !== "persistent");
+          const persist = sp.damageInstances.filter((d) => d.category === "persistent");
+          const rolled = instant.map((d) => ({
             ...d,
             amount: rollDiceFormula(d.formula, rng, { double: isCritFail, half: isHalf, minResult: 1 })
           }));
-          applyDamageToTarget(unit, t, rolled, {
-            isCrit: isCritFail,
-            isPhysical: false,
-            rng,
-            options,
-            logLines,
-            round,
-            label: `${unit.name} casts ${sp.name} [${t.name} ${sp.save} ${chk.total} vs DC ${dc}: ${DEGREE_LABELS[chk.degree]}]`
-          });
+          if (rolled.length > 0) {
+            applyDamageToTarget(unit, t, rolled, {
+              isCrit: isCritFail,
+              isPhysical: false,
+              rng,
+              options,
+              logLines,
+              round,
+              label: `${unit.name} casts ${sp.name} [${t.name} ${sp.save} ${chk.total} vs DC ${dc}: ${DEGREE_LABELS[chk.degree]}]`
+            });
+          }
+          if (!isHalf) {
+            for (const p of persist) {
+              addPersistentDamage(t, isCritFail ? doubleDiceFormulaString(p.formula) : p.formula, p.type, unit, { logLines, round });
+            }
+          }
         }
       }
       break;
@@ -1451,12 +1633,12 @@ function executeCandidate(unit, cand, allUnits, { rng, options, logLines, round 
   }
 }
 
-/**
- * End-of-turn condition & duration ticks per PF2e RAW.
- */
 function tickEndOfTurn(unit, { rng, options, logLines, round }) {
   if (unit.frightened > 0) unit.frightened = Math.max(0, unit.frightened - 1);
-  if (unit.breathCooldown > 0) unit.breathCooldown -= 1;
+
+  for (const abId of Object.keys(unit.abilityCooldown)) {
+    if (unit.abilityCooldown[abId] > 0) unit.abilityCooldown[abId] -= 1;
+  }
 
   if (unit.clumsyRounds > 0) {
     unit.clumsyRounds -= 1;
@@ -1488,12 +1670,11 @@ function tickEndOfTurn(unit, { rng, options, logLines, round }) {
     if (unit.statusPenaltyRounds === 0) unit.statusPenaltyAttack = 0;
   }
 
-  // Persistent damage ticks + DC 15 flat recovery check
   if (unit.persistentDamage.length > 0 && isAlive(unit)) {
     const remaining = [];
     for (const pd of unit.persistentDamage) {
       const amt = rollDiceFormula(pd.formula, rng, { minResult: 1 });
-      applyDamageToTarget(null, unit, [{ amount: amt, type: pd.type, category: "persistent" }], {
+      applyDamageToTarget(pd.sourceUnit || null, unit, [{ amount: amt, type: pd.type, category: "persistent" }], {
         isCrit: false,
         isPhysical: false,
         rng,
@@ -1508,9 +1689,6 @@ function tickEndOfTurn(unit, { rng, options, logLines, round }) {
   }
 }
 
-/**
- * Run a single complete combat trial and return outcome + per-unit telemetry (+ optional play-by-play log).
- */
 export function runSingleTrial(partyEntries, enemyEntries, options = {}, { rng = createRng(), recordLog = false } = {}) {
   const maxRounds = clamp(Math.round(Number(options.maxRounds ?? 25)), 5, 100);
   const partyUnits = instantiateSide(partyEntries, "party", options);
@@ -1519,7 +1697,6 @@ export function runSingleTrial(partyEntries, enemyEntries, options = {}, { rng =
 
   const logLines = recordLog ? [] : null;
 
-  // Roll initiative (PF2e RAW: higher total goes first; ties broken by enemies going first, or higher mod)
   for (const u of allUnits) {
     u.initiative = rollDie(20, rng) + u.initiativeMod;
   }
@@ -1530,9 +1707,7 @@ export function runSingleTrial(partyEntries, enemyEntries, options = {}, { rng =
   });
 
   if (logLines) {
-    logLines.push(
-      `Initiative: ${allUnits.map((u) => `${u.name} (${u.initiative})`).join(", ")}`
-    );
+    logLines.push(`Initiative: ${allUnits.map((u) => `${u.name} (${u.initiative})`).join(", ")}`);
   }
 
   let winner = "draw";
@@ -1543,7 +1718,6 @@ export function runSingleTrial(partyEntries, enemyEntries, options = {}, { rng =
     for (const unit of allUnits) {
       if (unit.dead) continue;
 
-      // Check victory before turn starts
       const partyActive = partyUnits.some(isActive);
       const enemyActive = enemyUnits.some(isActive);
       if (!partyActive || !enemyActive) {
@@ -1551,15 +1725,15 @@ export function runSingleTrial(partyEntries, enemyEntries, options = {}, { rng =
         break;
       }
 
-      // Start of turn resets
       if (unit.shield) unit.shield.raised = false;
       unit.shieldCantripRaised = false;
       unit.reactionAvailable = true;
       unit.attacksMadeThisTurn = 0;
       unit.lastAttackMissed = false;
       unit.flurryUsedThisTurn = false;
+      unit.usedTwoHandedThisTurn = false;
+      unit.spellUsesThisTurn = {};
 
-      // Handle Dying Recovery Check for unconscious PCs
       if (unit.unconscious && unit.dying > 0) {
         const dc = 10 + unit.dying;
         const d20 = rollDie(20, rng);
@@ -1622,9 +1796,6 @@ export function runSingleTrial(partyEntries, enemyEntries, options = {}, { rng =
   };
 }
 
-/**
- * Aggregate completed trials into clean statistical summary + per-roster-entry metrics + sample logs.
- */
 function aggregateTrials(trials, partyEntries, enemyEntries, seedUsed, startTimeMs) {
   const n = Math.max(1, trials.length);
   let partyWins = 0;
@@ -1698,7 +1869,6 @@ function aggregateTrials(trials, partyEntries, enemyEntries, seedUsed, startTime
   const enemyWinRate = (enemyWins / n) * 100;
   const drawRate = (draws / n) * 100;
 
-  // Pick representative median-length sample logs for Party Win and Enemy Win
   const pickMedianLog = (winnerType) => {
     const matching = trials.filter((t) => t.winner === winnerType && Array.isArray(t.log) && t.log.length > 0);
     if (matching.length === 0) return null;
@@ -1710,7 +1880,6 @@ function aggregateTrials(trials, partyEntries, enemyEntries, seedUsed, startTime
     };
   };
 
-  // Compute Official PF2e Encounter Budget alongside simulated results
   const partyLevels = [];
   for (const e of partyEntries ?? []) {
     const adj = applyAdjustmentToSnapshot(e.snapshot, e.adjustment || "normal");
@@ -1779,9 +1948,6 @@ function aggregateTrials(trials, partyEntries, enemyEntries, seedUsed, startTime
   };
 }
 
-/**
- * Synchronous Monte Carlo runner (ideal for deterministic unit tests and quick benchmarks).
- */
 export function runSimulationSync(partyEntries, enemyEntries, options = {}) {
   const totalTrials = clamp(Math.round(Number(options.trials ?? 200)), 1, 5000);
   const seedUsed = normalizeSeed(options.seed);
@@ -1790,7 +1956,6 @@ export function runSimulationSync(partyEntries, enemyEntries, options = {}) {
   const trials = [];
 
   for (let i = 0; i < totalTrials; i++) {
-    // Record detailed logs for first 30 trials so we capture both Party Win and Enemy Win samples cleanly
     const recordLog = i < 30;
     trials.push(runSingleTrial(partyEntries, enemyEntries, options, { rng, recordLog }));
   }
@@ -1798,9 +1963,6 @@ export function runSimulationSync(partyEntries, enemyEntries, options = {}) {
   return aggregateTrials(trials, partyEntries, enemyEntries, seedUsed, startMs);
 }
 
-/**
- * Non-blocking chunked async Monte Carlo simulation runner with progress reporting & AbortSignal support.
- */
 export async function runMonteCarloSimulation(
   partyEntries,
   enemyEntries,
@@ -1826,7 +1988,7 @@ export async function runMonteCarloSimulation(
       throw new DOMException("Simulation cancelled", "AbortError");
     }
 
-    const recordLog = i < 20 || (partyWinLogged < 3) || (enemyWinLogged < 3 && i < 120);
+    const recordLog = i < 20 || partyWinLogged < 3 || (enemyWinLogged < 3 && i < 120);
     const trial = runSingleTrial(partyEntries, enemyEntries, options, { rng, recordLog });
     if (trial.log) {
       if (trial.winner === "party") partyWinLogged++;

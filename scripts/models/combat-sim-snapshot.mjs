@@ -3,7 +3,7 @@
  * Converts live Foundry VTT v14 + PF2e (8.7.2) "character" and "npc" actors—or plain JSON fixtures
  * in unit tests—into an immutable, serializable CombatantSnapshot without mutating world documents.
  */
-import { addFlatBonusToFormula, formatParsedDice, parseDiceFormula } from "./combat-sim-math.mjs";
+import { formatParsedDice, parseDiceFormula } from "./combat-sim-math.mjs";
 
 export const SUPPORTED_COMBATANT_TYPES = Object.freeze(["character", "npc"]);
 
@@ -63,6 +63,19 @@ const CURATED_SPELLS = Object.freeze({
   "sure-strike": { role: "buff", actionCost: 1, effect: "sure-strike", selfOnly: true },
   "true-strike": { role: "buff", actionCost: 1, effect: "sure-strike", selfOnly: true },
   "shield": { role: "buff", actionCost: 1, effect: "shield-cantrip", selfOnly: true, isCantrip: true }
+});
+
+const FREQUENCY_PER_LABELS = Object.freeze({
+  turn: "turn",
+  round: "round",
+  PT1M: "1m",
+  PT10M: "10m",
+  PT1H: "hr",
+  PT24H: "day",
+  day: "day",
+  P1W: "wk",
+  P1M: "mo",
+  P1Y: "yr"
 });
 
 function toSlug(nameOrSlug) {
@@ -153,6 +166,98 @@ function readNullableMod(...candidates) {
 }
 
 /**
+ * Extract PF2e frequency / uses-per-X metadata from item.system.frequency, item.system.location.uses,
+ * or prose frequency/recharge lines ("1/day", "once per 10 minutes", "1d4 rounds").
+ */
+export function extractFrequencyMeta(item, desc = "") {
+  const sys = item?.system ?? {};
+  const freq = sys.frequency;
+
+  // 1. Explicit PF2e system.frequency ({ max, value, per })
+  if (freq && typeof freq === "object" && Number(freq.max) > 0) {
+    const max = Math.max(1, Math.round(Number(freq.max)));
+    const rawVal = Number(freq.value);
+    const current = Number.isFinite(rawVal) ? Math.max(0, Math.min(max, Math.round(rawVal))) : max;
+    const per = String(freq.per || "day");
+    const isPerRound = per === "turn" || per === "round";
+    const perLabel = FREQUENCY_PER_LABELS[per] ?? per;
+    return {
+      kind: isPerRound ? "per-round" : "per-encounter",
+      per,
+      max: isPerRound ? null : max,
+      current: isPerRound ? null : current,
+      perRoundMax: isPerRound ? max : null,
+      rechargeDice: null,
+      label: `${max}/${perLabel}`
+    };
+  }
+
+  // 2. Explicit spell/innate location.uses ({ max, value })
+  const locUses = sys.location?.uses;
+  if (locUses && typeof locUses === "object" && Number(locUses.max) > 0) {
+    const max = Math.max(1, Math.round(Number(locUses.max)));
+    const rawVal = Number(locUses.value);
+    const current = Number.isFinite(rawVal) ? Math.max(0, Math.min(max, Math.round(rawVal))) : max;
+    return {
+      kind: "per-encounter",
+      per: "day",
+      max,
+      current,
+      perRoundMax: null,
+      rechargeDice: null,
+      label: `${max}/day`
+    };
+  }
+
+  const text = `${item?.name ?? ""} ${desc ?? ""}`.replace(/<[^>]+>/g, " ");
+
+  // 3. Recharge dice in description (e.g. "can't use Breath Weapon again for 1d4 rounds")
+  const rechargeMatch = text.match(/(?:again\s+for|recharge(?:\s+in)?)\s+(\d+d\d+)\s*rounds?/i);
+  if (rechargeMatch) {
+    return {
+      kind: "recharge",
+      per: "recharge",
+      max: null,
+      current: null,
+      perRoundMax: 1,
+      rechargeDice: rechargeMatch[1].toLowerCase(),
+      label: `Recharge ${rechargeMatch[1].toLowerCase()} rds`
+    };
+  }
+
+  // 4. Textual frequency ("once per day", "1/day", "twice per hour", "once per 10 minutes", "once per minute")
+  const textFreqMatch = text.match(/\b(once|twice|\d+)\s*(?:times?\s*)?(?:per|\/)\s*(day|hour|10\s*minutes?|minute|round|turn)\b/i);
+  if (textFreqMatch) {
+    const countToken = textFreqMatch[1].toLowerCase();
+    const max = countToken === "once" ? 1 : countToken === "twice" ? 2 : Math.max(1, parseInt(countToken, 10) || 1);
+    const unitRaw = textFreqMatch[2].toLowerCase().replace(/\s+/g, "");
+    const isPerRound = unitRaw === "round" || unitRaw === "turn";
+    const perMap = {
+      day: "day",
+      hour: "PT1H",
+      "10minute": "PT10M",
+      "10minutes": "PT10M",
+      minute: "PT1M",
+      round: "round",
+      turn: "turn"
+    };
+    const per = perMap[unitRaw] ?? "day";
+    const perLabel = FREQUENCY_PER_LABELS[per] ?? unitRaw;
+    return {
+      kind: isPerRound ? "per-round" : "per-encounter",
+      per,
+      max: isPerRound ? null : max,
+      current: isPerRound ? null : max,
+      perRoundMax: isPerRound ? max : null,
+      rechargeDice: null,
+      label: `${max}/${perLabel}`
+    };
+  }
+
+  return null;
+}
+
+/**
  * Normalize PF2e IWR arrays from actor.system.attributes.
  */
 function extractIWR(actor) {
@@ -185,10 +290,12 @@ function extractIWR(actor) {
 }
 
 /**
- * Extract held / equipped shield stats if present.
+ * Extract held / equipped shield stats and whether the actor actually has the Shield Block feat/reaction.
  */
 function extractShield(actor, items) {
-  const held = actor.heldShield ?? items.find((it) => it.type === "shield" && (it.isEquipped || it.system?.equipped?.carryType === "held"));
+  const held =
+    actor.heldShield ??
+    items.find((it) => it.type === "shield" && (it.isEquipped || it.system?.equipped?.carryType === "held"));
   if (!held) return null;
   const sys = held.system ?? {};
   const acBonus = Number(sys.acBonus ?? 2);
@@ -196,6 +303,13 @@ function extractShield(actor, items) {
   const maxHp = Number(sys.hp?.max ?? 20);
   const currentHp = Number(sys.hp?.value ?? maxHp);
   const brokenThreshold = Number(sys.hp?.brokenThreshold ?? Math.floor(maxHp / 2));
+
+  const hasShieldBlock = items.some((it) => {
+    if (it.type !== "feat" && it.type !== "action") return false;
+    const slug = toSlug(it.slug || it.name);
+    return slug === "shield-block" || slug.startsWith("shield-block-");
+  });
+
   return {
     id: held.id || held._id || "shield",
     name: held.name || "Shield",
@@ -204,7 +318,8 @@ function extractShield(actor, items) {
     maxHp: Number.isFinite(maxHp) ? maxHp : 20,
     currentHp: Number.isFinite(currentHp) ? currentHp : maxHp,
     brokenThreshold: Number.isFinite(brokenThreshold) ? brokenThreshold : Math.floor(maxHp / 2),
-    broken: currentHp <= brokenThreshold
+    broken: currentHp <= brokenThreshold,
+    hasShieldBlock
   };
 }
 
@@ -281,7 +396,6 @@ function extractWeaponDamageInstances(actor, item, traits) {
     }
   ];
 
-  // Property runes (flaming, frost, shock, etc.)
   const propertyRunes = Array.isArray(runes.property) ? runes.property : [];
   for (const rune of propertyRunes) {
     const info = PROPERTY_RUNE_DAMAGE[rune];
@@ -297,7 +411,6 @@ function extractWeaponDamageInstances(actor, item, traits) {
     }
   }
 
-  // Splash damage if present
   const splashVal = Number(sys.splashDamage?.value ?? 0);
   if (splashVal > 0) {
     instances.push({
@@ -367,6 +480,15 @@ export function formatStrikeSummary(strike) {
   return `${atkSign} | ${dmgText} | ${rangeText}`;
 }
 
+function detectWeaponHands(itemSys, item) {
+  if (Number(item?.hands) === 2) return 2;
+  const usage = String(itemSys?.usage?.value ?? "").toLowerCase();
+  if (usage.includes("two-hands") || usage === "held-in-two-hands") return 2;
+  const handsHeld = Number(itemSys?.equipped?.handsHeld ?? 0);
+  if (handsHeld === 2) return 2;
+  return 1;
+}
+
 /**
  * Extract all available Strikes from a PF2e actor (prepared system.actions first, item fallback second).
  */
@@ -409,13 +531,14 @@ export function extractStrikes(actor) {
     const deadlyDie = parseTraitDie(traits, "deadly");
     const fatalDie = parseTraitDie(traits, "fatal");
     const deadlyDiceCount = dmgInfo.strikingDice >= 4 ? 3 : dmgInfo.strikingDice >= 3 ? 2 : 1;
+    const hands = isNpcMelee ? 1 : detectWeaponHands(itemSys, item);
 
     const isEquipped =
       actor.type === "npc" ||
-      act.ready !== false &&
-      (item?.isEquipped !== false) &&
-      itemSys.equipped?.carryType !== "stowed" &&
-      itemSys.equipped?.carryType !== "dropped";
+      (act.ready !== false &&
+        item?.isEquipped !== false &&
+        itemSys.equipped?.carryType !== "stowed" &&
+        itemSys.equipped?.carryType !== "dropped");
 
     const strikeObj = {
       id,
@@ -426,6 +549,7 @@ export function extractStrikes(actor) {
       rangeIncrement,
       reach,
       reload,
+      hands,
       traits,
       agile: traits.includes("agile"),
       forceful: traits.includes("forceful"),
@@ -443,7 +567,6 @@ export function extractStrikes(actor) {
     strikes.push(strikeObj);
   }
 
-  // Fallback for raw/unprepared NPC or PC JSON fixtures without system.actions
   if (strikes.length === 0) {
     for (let idx = 0; idx < items.length; idx++) {
       const item = items[idx];
@@ -464,7 +587,7 @@ export function extractStrikes(actor) {
         ? readMod(itemSys.bonus?.value, 6 + level)
         : readMod(
             itemSys.bonus?.value,
-            (Number(itemSys.runes?.potency ?? 0)) +
+            Number(itemSys.runes?.potency ?? 0) +
               readMod(actor.abilities?.str?.mod, actor.system?.abilities?.str?.mod, 3) +
               level + 2
           );
@@ -481,6 +604,7 @@ export function extractStrikes(actor) {
       const deadlyDie = parseTraitDie(traits, "deadly");
       const fatalDie = parseTraitDie(traits, "fatal");
       const deadlyDiceCount = dmgInfo.strikingDice >= 4 ? 3 : dmgInfo.strikingDice >= 3 ? 2 : 1;
+      const hands = isNpcMelee ? 1 : detectWeaponHands(itemSys, item);
 
       const strikeObj = {
         id,
@@ -491,6 +615,7 @@ export function extractStrikes(actor) {
         rangeIncrement,
         reach,
         reload,
+        hands,
         traits,
         agile: traits.includes("agile"),
         forceful: traits.includes("forceful"),
@@ -509,7 +634,6 @@ export function extractStrikes(actor) {
     }
   }
 
-  // Ensure at least one strike is enabled if strikes exist
   if (strikes.length > 0 && !strikes.some((s) => s.enabledByDefault)) {
     strikes[0].enabledByDefault = true;
   }
@@ -535,7 +659,6 @@ function computeHeightenedSpellInstances(spellSys, baseRank, castRank, traits) {
     if (!entry?.formula) continue;
     let formula = String(entry.formula);
 
-    // Interval heightening (e.g. +1d6 per +1 or +2 ranks)
     if (rankDiff > 0 && heightening?.type === "interval") {
       const interval = Math.max(1, Number(heightening.interval ?? 1));
       const steps = Math.floor(rankDiff / interval);
@@ -557,7 +680,6 @@ function computeHeightenedSpellInstances(spellSys, baseRank, castRank, traits) {
         }
       }
     } else if (rankDiff > 0 && heightening?.type === "fixed" && heightening.levels) {
-      // Pick highest fixed heighten <= castRank
       const applicableLevels = Object.keys(heightening.levels)
         .map((k) => parseInt(k, 10))
         .filter((lvl) => Number.isFinite(lvl) && lvl <= castRank)
@@ -611,7 +733,7 @@ function classifySpellItem(spell, entryId, castRank, actorLevel) {
     : Math.max(baseRank, castRank || baseRank);
 
   const actionCost = parseCastActions(sys.time?.value);
-  if (actionCost === 0 || actionCost > 3) return null; // reactions or out-of-combat spells
+  if (actionCost === 0 || actionCost > 3) return null;
 
   const rangeStr = String(sys.range?.value ?? "30 feet");
   const rangeMatch = rangeStr.match(/(\d+)\s*feet/i);
@@ -629,6 +751,8 @@ function classifySpellItem(spell, entryId, castRank, actorLevel) {
     maxTargets = Math.max(1, parseInt(explicitTargetMatch[1], 10));
   }
 
+  const freqMeta = extractFrequencyMeta(spell, sys.description?.value ?? "");
+
   const baseMeta = {
     id: `${entryId}:${spell.id || spell._id || slug}:r${effectiveRank}`,
     itemId: String(spell.id || spell._id || slug),
@@ -645,10 +769,11 @@ function classifySpellItem(spell, entryId, castRank, actorLevel) {
     areaType,
     maxTargets,
     traits,
+    frequency: freqMeta,
+    usesLabel: freqMeta?.label || (isCantrip ? "At Will" : isFocus ? "Focus" : `Slot R${effectiveRank}`),
     enabledByDefault: true
   };
 
-  // 1. Curated high-impact spells
   const curated = CURATED_SPELLS[slug];
   if (curated) {
     if (curated.role === "auto-hit") {
@@ -711,7 +836,6 @@ function classifySpellItem(spell, entryId, castRank, actorLevel) {
     }
   }
 
-  // 2. Generic structured damage or healing spell from PF2e item.system.damage
   const { damageInstances, healFormula } = computeHeightenedSpellInstances(sys, baseRank, effectiveRank, traits);
 
   if (healFormula && damageInstances.length === 0) {
@@ -748,7 +872,6 @@ function classifySpellItem(spell, entryId, castRank, actorLevel) {
       };
     }
 
-    // Fallback: damaging spell with neither explicit save nor attack -> treat as basic Reflex if area, else attack
     if (areaSize > 0) {
       return {
         ...baseMeta,
@@ -771,7 +894,8 @@ function classifySpellItem(spell, entryId, castRank, actorLevel) {
 }
 
 /**
- * Extract all spellcasting entries, slot pools, modeled spells, and unmodeled spell names.
+ * Extract all spellcasting entries, slot pools (max + current), prepared counts (max + unexpended),
+ * innate uses/frequencies, focus pool (max + current), modeled spells, and unmodeled spell names.
  */
 export function extractSpellcasting(actor, items, level) {
   const entryItems = items.filter((i) => i.type === "spellcastingEntry");
@@ -783,10 +907,13 @@ export function extractSpellcasting(actor, items, level) {
   const unmodeledSpells = [];
   const seenUnmodeled = new Set();
 
-  const focusMax = readMod(
-    actor.system?.resources?.focus?.max,
-    actor.system?.resources?.focus?.value,
-    0
+  const focusMax = Math.max(
+    0,
+    Math.round(readMod(actor.system?.resources?.focus?.max, actor.system?.resources?.focus?.value, 0))
+  );
+  const focusCurrent = Math.max(
+    0,
+    Math.min(focusMax, Math.round(readMod(actor.system?.resources?.focus?.value, focusMax, 0)))
   );
 
   for (const entry of entryItems) {
@@ -795,31 +922,42 @@ export function extractSpellcasting(actor, items, level) {
     const prepType = String(sys.prepared?.value || "prepared").toLowerCase(); // prepared | spontaneous | innate | focus
     const tradition = String(sys.tradition?.value || "arcane").toLowerCase();
 
-    const spellAttack = readMod(
-      entry.statistic?.check?.mod,
-      sys.spelldc?.value,
-      6 + level
-    );
-    const spellDC = readMod(
-      entry.statistic?.dc?.value,
-      sys.spelldc?.dc,
-      spellAttack + 10
-    );
+    const spellAttack = readMod(entry.statistic?.check?.mod, sys.spelldc?.value, 6 + level);
+    const spellDC = readMod(entry.statistic?.dc?.value, sys.spelldc?.dc, spellAttack + 10);
 
-    const slots = {};
+    const slotsMax = {};
+    const slotsCurrent = {};
     const rawSlots = sys.slots ?? {};
+    let hasPreparedSlotTable = false;
+
     for (let r = 1; r <= 10; r++) {
       const slotObj = rawSlots[`slot${r}`];
       const max = Math.max(0, Number(slotObj?.max ?? 0));
-      if (max > 0) slots[r] = max;
+      const rawVal = slotObj?.value;
+      const val = Number.isFinite(Number(rawVal)) ? Math.max(0, Math.min(max, Number(rawVal))) : max;
+      if (max > 0) {
+        slotsMax[r] = max;
+        slotsCurrent[r] = val;
+      }
+      const prepRaw = slotObj?.prepared;
+      if (
+        prepType === "prepared" &&
+        ((Array.isArray(prepRaw) && prepRaw.length > 0) ||
+          (prepRaw && typeof prepRaw === "object" && Object.keys(prepRaw).length > 0))
+      ) {
+        hasPreparedSlotTable = true;
+      }
     }
 
     const entrySpells = spellItems.filter((s) => String(s.system?.location?.value || "") === entryId);
     const innateUses = {};
 
-    // For prepared casters with explicit prepared slot assignments, map spell -> cast ranks
-    const preparedInstances = [];
-    if (prepType === "prepared") {
+    // Prepared casters: build exact max & remaining (unexpended) prepared counts per spell+rank
+    if (prepType === "prepared" && hasPreparedSlotTable) {
+      const maxCountByKey = new Map();
+      const curCountByKey = new Map();
+      const repByKey = new Map();
+
       for (let r = 1; r <= 10; r++) {
         const slotObj = rawSlots[`slot${r}`];
         const prepList = Array.isArray(slotObj?.prepared)
@@ -828,29 +966,29 @@ export function extractSpellcasting(actor, items, level) {
             ? Object.values(slotObj.prepared)
             : [];
         for (const p of prepList) {
-          if (!p?.id || p.expended) continue;
+          if (!p?.id) continue;
           const sp = spellById.get(String(p.id));
-          if (sp) preparedInstances.push({ spell: sp, castRank: r });
+          if (!sp) continue;
+          const key = `${sp.id || sp._id}:r${r}`;
+          maxCountByKey.set(key, (maxCountByKey.get(key) || 0) + 1);
+          if (!p.expended) {
+            curCountByKey.set(key, (curCountByKey.get(key) || 0) + 1);
+          } else if (!curCountByKey.has(key)) {
+            curCountByKey.set(key, 0);
+          }
+          repByKey.set(key, { spell: sp, castRank: r });
         }
       }
-    }
 
-    const handledSpellIds = new Set();
-
-    // Register prepared slots (counting duplicate preparations as remaining casts)
-    if (preparedInstances.length > 0) {
-      const countByKey = new Map();
-      const repByKey = new Map();
-      for (const inst of preparedInstances) {
-        handledSpellIds.add(String(inst.spell.id || inst.spell._id));
-        const key = `${inst.spell.id || inst.spell._id}:r${inst.castRank}`;
-        countByKey.set(key, (countByKey.get(key) || 0) + 1);
-        repByKey.set(key, inst);
-      }
       for (const [key, inst] of repByKey.entries()) {
         const classified = classifySpellItem(inst.spell, entryId, inst.castRank, level);
         if (classified) {
-          classified.preparedCount = countByKey.get(key) || 1;
+          const maxPrep = maxCountByKey.get(key) || 0;
+          const curPrep = curCountByKey.get(key) || 0;
+          classified.isPreparedSlot = true;
+          classified.preparedCount = maxPrep;
+          classified.preparedCurrentCount = curPrep;
+          classified.usesLabel = curPrep !== maxPrep ? `${curPrep}/${maxPrep} prep` : `${maxPrep}× prep`;
           modeledSpells.push(classified);
         } else if (!seenUnmodeled.has(inst.spell.name)) {
           seenUnmodeled.add(inst.spell.name);
@@ -859,14 +997,14 @@ export function extractSpellcasting(actor, items, level) {
       }
     }
 
-    // Register cantrips, focus, innate, spontaneous, or unprepared-slot spells owned by this entry
+    // Register cantrips, focus, innate, spontaneous, or fallback prepared entries without a prepared table
     for (const sp of entrySpells) {
-      const spId = String(sp.id || sp._id);
       const traits = normalizeTraits(sp.system?.traits);
       const isCantrip = traits.includes("cantrip");
       const isFocus = traits.includes("focus") || prepType === "focus";
 
-      if (prepType === "prepared" && !isCantrip && !isFocus && preparedInstances.length > 0 && handledSpellIds.has(spId)) {
+      // CRITICAL: If a prepared caster HAS a prepared slot table, NEVER cast unprepared spellbook spells!
+      if (prepType === "prepared" && hasPreparedSlotTable && !isCantrip && !isFocus) {
         continue;
       }
 
@@ -877,12 +1015,29 @@ export function extractSpellcasting(actor, items, level) {
 
       const classified = classifySpellItem(sp, entryId, castRank, level);
       if (classified) {
-        if (prepType === "innate" && !isCantrip) {
-          const usesMax = Math.max(1, Number(sp.system?.location?.uses?.max ?? 1));
-          classified.innateUses = usesMax;
-          innateUses[classified.id] = usesMax;
+        if (isFocus) {
+          classified.isFocus = true;
+          classified.usesLabel = classified.frequency?.label || "Focus";
+        } else if (prepType === "innate" && !isCantrip) {
+          const isAtWill =
+            /\bat[\s-]will\b/i.test(String(sp.name || "")) ||
+            (sp.system?.location?.uses === null && !classified.frequency);
+          if (isAtWill) {
+            classified.isInnateAtWill = true;
+            classified.usesLabel = "At Will";
+          } else {
+            const usesMax = classified.frequency?.max ?? Math.max(1, Number(sp.system?.location?.uses?.max ?? 1));
+            const usesCur =
+              classified.frequency?.current ??
+              (Number.isFinite(Number(sp.system?.location?.uses?.value))
+                ? Math.max(0, Math.min(usesMax, Number(sp.system.location.uses.value)))
+                : usesMax);
+            classified.innateUses = usesMax;
+            classified.innateCurrentUses = usesCur;
+            classified.usesLabel = classified.frequency?.label || (usesCur !== usesMax ? `${usesCur}/${usesMax}/day` : `${usesMax}/day`);
+            innateUses[classified.id] = usesMax;
+          }
         }
-        if (isFocus) classified.isFocus = true;
         modeledSpells.push(classified);
       } else if (!seenUnmodeled.has(sp.name)) {
         seenUnmodeled.add(sp.name);
@@ -895,14 +1050,89 @@ export function extractSpellcasting(actor, items, level) {
       name: String(entry.name || `${tradition} ${prepType}`),
       tradition,
       prepType,
+      hasPreparedSlotTable,
       spellAttack,
       spellDC,
-      slots,
+      slots: slotsMax,
+      slotsCurrent,
       innateUses
     });
   }
 
-  return { entries, modeledSpells, unmodeledSpells, focusMax };
+  return { entries, modeledSpells, unmodeledSpells, focusMax, focusCurrent };
+}
+
+/**
+ * Parse inline PF2e @Damage and @Check tags from an NPC special ability description.
+ */
+function parseNpcSpecialAbility(item) {
+  const sys = item.system ?? {};
+  const desc = String(sys.description?.value ?? "");
+  const actType = sys.actionType?.value ?? "passive";
+  const actCount = Number(sys.actions?.value ?? 2);
+  if (actType !== "action" || actCount < 1 || actCount > 3) return null;
+  if (!/@Damage\[/i.test(desc) || !/@Check\[/i.test(desc)) return null;
+
+  const dmgMatch =
+    desc.match(/@Damage\[\(?([^|\]]+?)\)?\[([a-z]+)\]\]/i) ||
+    desc.match(/@Damage\[([^|\]]+?)\]/i);
+
+  // Match @Check[type:reflex|dc:24], @Check[reflex|dc:24], or @Check[dc:24|type:reflex]
+  const chkBlockMatch = desc.match(/@Check\[([^\]]+)\]/i);
+  if (!dmgMatch || !chkBlockMatch) return null;
+  const chkInner = chkBlockMatch[1];
+  const saveMatch = chkInner.match(/(?:^|\|)(?:type:)?(fortitude|reflex|will)(?:\||$)/i);
+  const dcMatch = chkInner.match(/(?:^|\|)dc:(\d+)(?:\||$)/i);
+  if (!saveMatch || !dcMatch) return null;
+
+  const parsed = parseDiceFormula(dmgMatch[1]);
+  if (!parsed.valid) return null;
+
+  const freq = extractFrequencyMeta(item, desc);
+  const areaMatch = desc.match(/(\d+)-foot\s+(?:cone|line|burst|emanation)/i);
+  const areaSize = areaMatch ? parseInt(areaMatch[1], 10) : 30;
+  const maxTargets = areaSize >= 30 ? 3 : areaSize >= 15 ? 2 : 1;
+
+  // Enforce exact frequency if specified; if recharge dice exist use that; otherwise default 1/encounter
+  let usesMax = null;
+  let usesCurrent = null;
+  let rechargeDice = null;
+  let usesLabel = "1/fight";
+
+  if (freq) {
+    if (freq.kind === "recharge") {
+      rechargeDice = freq.rechargeDice;
+      usesLabel = freq.label;
+    } else if (freq.kind === "per-encounter") {
+      usesMax = freq.max;
+      usesCurrent = freq.current;
+      usesLabel = freq.label;
+    } else if (freq.kind === "per-round") {
+      usesLabel = freq.label;
+    }
+  } else {
+    // Conservative default when no frequency/recharge is explicitly stated: 1 use per encounter
+    usesMax = 1;
+    usesCurrent = 1;
+  }
+
+  return {
+    id: String(item.id || item._id || toSlug(item.name)),
+    name: String(item.name || "Special Ability"),
+    actionCost: actCount,
+    formula: parsed.normalized,
+    damageType: (dmgMatch[2] || "fire").toLowerCase(),
+    save: saveMatch[1].toLowerCase(),
+    dc: parseInt(dcMatch[1], 10),
+    basicSave: !/non-basic/i.test(desc),
+    maxTargets,
+    areaSize,
+    usesMax,
+    usesCurrent,
+    rechargeDice,
+    rechargeRounds: rechargeDice ? null : 0,
+    usesLabel
+  };
 }
 
 /**
@@ -917,6 +1147,8 @@ function extractRidersAndUnmodeled(actor, items, level) {
     viciousSwing: false,
     reactiveStrike: false,
     battleMedicine: false,
+    battleMedicineFreq: null,
+    specialAbilities: [],
     breathWeapon: null
   };
 
@@ -946,7 +1178,6 @@ function extractRidersAndUnmodeled(actor, items, level) {
     if (item.type !== "feat" && item.type !== "action") continue;
     const slug = toSlug(item.slug || item.name);
     const sys = item.system ?? {};
-    const desc = String(sys.description?.value ?? "");
 
     if (slug === "sneak-attack" || slug.startsWith("sneak-attack-")) {
       riders.sneakAttackDice = level >= 17 ? 4 : level >= 11 ? 3 : level >= 5 ? 2 : 1;
@@ -974,42 +1205,21 @@ function extractRidersAndUnmodeled(actor, items, level) {
     }
     if (slug === "battle-medicine") {
       riders.battleMedicine = true;
+      riders.battleMedicineFreq = extractFrequencyMeta(item, sys.description?.value ?? "");
       continue;
     }
 
-    // Detect NPC Breath Weapon / recharge AoE action containing inline @Damage and @Check
-    const actType = sys.actionType?.value ?? "passive";
-    const actCount = Number(sys.actions?.value ?? 2);
-    if (
-      actor.type === "npc" &&
-      !riders.breathWeapon &&
-      actType === "action" &&
-      actCount >= 1 &&
-      actCount <= 3 &&
-      /@Damage\[/i.test(desc) &&
-      /@Check\[/i.test(desc)
-    ) {
-      const dmgMatch = desc.match(/@Damage\[([^|\]]+?)\[([a-z]+)\]\]/i) || desc.match(/@Damage\[([^\]]+)\]/i);
-      const chkMatch = desc.match(/@Check\[(?:type:)?(fortitude|reflex|will)\|dc:(\d+)/i);
-      if (dmgMatch && chkMatch) {
-        const parsed = parseDiceFormula(dmgMatch[1]);
-        if (parsed.valid) {
-          riders.breathWeapon = {
-            name: String(item.name || "Breath Weapon"),
-            actionCost: actCount,
-            formula: parsed.normalized,
-            damageType: (dmgMatch[2] || "fire").toLowerCase(),
-            save: chkMatch[1].toLowerCase(),
-            dc: parseInt(chkMatch[2], 10),
-            rechargeRounds: 3,
-            maxTargets: 3
-          };
-          continue;
-        }
+    // Detect ALL structured NPC AoE / save special abilities (Breath Weapons, Trample, etc.)
+    if (actor.type === "npc") {
+      const parsedSpecial = parseNpcSpecialAbility(item);
+      if (parsedSpecial) {
+        riders.specialAbilities.push(parsedSpecial);
+        if (!riders.breathWeapon) riders.breathWeapon = parsedSpecial;
+        continue;
       }
     }
 
-    // Track active combat feats/actions we don't model so the GM sees full transparency
+    const actType = sys.actionType?.value ?? "passive";
     if (
       !knownModeledSlugs.has(slug) &&
       (actType === "action" || actType === "reaction" || (item.type === "feat" && sys.category === "class"))
@@ -1026,7 +1236,6 @@ function extractRidersAndUnmodeled(actor, items, level) {
 
 /**
  * Extract a complete, immutable, serializable CombatantSnapshot from a PF2e Actor.
- * Throws an Error if the actor is not a supported combatant type ("character" or "npc").
  */
 export function extractActorSnapshot(actor) {
   if (!actor || typeof actor !== "object") {
@@ -1040,20 +1249,14 @@ export function extractActorSnapshot(actor) {
   const items = getItemsArray(actor);
   const level = Math.round(readMod(actor.level, sys.details?.level?.value, 1));
 
-  const maxHp = Math.max(
-    1,
-    Math.round(readMod(sys.attributes?.hp?.max, actor.hitPoints?.max, 20))
-  );
+  const maxHp = Math.max(1, Math.round(readMod(sys.attributes?.hp?.max, actor.hitPoints?.max, 20)));
   const currentHp = Math.max(
     1,
     Math.min(maxHp, Math.round(readMod(sys.attributes?.hp?.value, actor.hitPoints?.value, maxHp)))
   );
   const tempHp = Math.max(0, Math.round(readMod(sys.attributes?.hp?.temp, 0)));
 
-  const ac = Math.max(
-    1,
-    Math.round(readMod(actor.armorClass?.value, sys.attributes?.ac?.value, 10 + level))
-  );
+  const ac = Math.max(1, Math.round(readMod(actor.armorClass?.value, sys.attributes?.ac?.value, 10 + level)));
 
   const saves = {
     fortitude: Math.round(readMod(actor.saves?.fortitude?.mod, sys.saves?.fortitude?.value, 4 + level)),
@@ -1062,25 +1265,13 @@ export function extractActorSnapshot(actor) {
   };
 
   const perception = Math.round(
-    readMod(
-      actor.perception?.mod,
-      sys.perception?.mod,
-      sys.attributes?.perception?.value,
-      4 + level
-    )
+    readMod(actor.perception?.mod, sys.perception?.mod, sys.attributes?.perception?.value, 4 + level)
   );
   const initiativeMod = Math.round(readMod(actor.initiative?.mod, perception));
 
-  // PF2e v8 uses system.movement.speeds.land.value; legacy/v7 uses system.attributes.speed.value
   const speed = Math.max(
     5,
-    Math.round(
-      readMod(
-        sys.movement?.speeds?.land?.value,
-        sys.attributes?.speed?.value,
-        25
-      )
-    )
+    Math.round(readMod(sys.movement?.speeds?.land?.value, sys.attributes?.speed?.value, 25))
   );
 
   const skills = {
@@ -1092,7 +1283,7 @@ export function extractActorSnapshot(actor) {
   const iwr = extractIWR(actor);
   const shield = extractShield(actor, items);
   const strikes = extractStrikes(actor);
-  const { entries: spellcasting, modeledSpells, unmodeledSpells, focusMax } = extractSpellcasting(actor, items, level);
+  const { entries: spellcasting, modeledSpells, unmodeledSpells, focusMax, focusCurrent } = extractSpellcasting(actor, items, level);
   const { riders, unmodeledFeatures } = extractRidersAndUnmodeled(actor, items, level);
 
   const rawAdj = sys.attributes?.adjustment;
@@ -1129,6 +1320,7 @@ export function extractActorSnapshot(actor) {
     spellcasting,
     spells: modeledSpells,
     focusMax,
+    focusCurrent,
     riders,
     prefersRanged,
     unmodeledSpells,
@@ -1141,11 +1333,14 @@ export function extractActorSnapshot(actor) {
  */
 export function createDefaultLoadoutConfig(snapshot) {
   const hasShield = Boolean(snapshot.shield && !snapshot.shield.broken);
+  const hasShieldBlock = Boolean(hasShield && snapshot.shield?.hasShieldBlock);
   const hasSpells = (snapshot.spells?.length ?? 0) > 0;
+  const hasHealSpells = (snapshot.spells ?? []).some((sp) => sp.role === "heal");
+  const hasBattleMed = Boolean(snapshot.riders?.battleMedicine) && typeof snapshot.skills?.medicine === "number";
   const hasIntimidation = typeof snapshot.skills?.intimidation === "number";
 
   return {
-    weaponMode: "optimal", // optimal | custom
+    weaponMode: "optimal", // optimal (equipped/ready) | custom
     enabledStrikeIds: (snapshot.strikes ?? [])
       .filter((s) => s.enabledByDefault)
       .map((s) => s.id),
@@ -1154,7 +1349,9 @@ export function createDefaultLoadoutConfig(snapshot) {
       .filter((sp) => sp.enabledByDefault)
       .map((sp) => sp.id),
     tactics: {
+      allowHealing: hasHealSpells || hasBattleMed,
       raiseShield: hasShield,
+      shieldBlock: hasShieldBlock,
       demoralize: hasIntimidation,
       flanking: !snapshot.prefersRanged,
       reactiveStrike: Boolean(snapshot.riders?.reactiveStrike),
@@ -1163,8 +1360,8 @@ export function createDefaultLoadoutConfig(snapshot) {
       flurryOfBlows: Boolean(snapshot.riders?.flurryOfBlows),
       doubleSlice: Boolean(snapshot.riders?.doubleSlice),
       viciousSwing: Boolean(snapshot.riders?.viciousSwing),
-      battleMedicine: Boolean(snapshot.riders?.battleMedicine) && typeof snapshot.skills?.medicine === "number",
-      breathWeapon: Boolean(snapshot.riders?.breathWeapon)
+      battleMedicine: hasBattleMed,
+      breathWeapon: (snapshot.riders?.specialAbilities?.length ?? 0) > 0 || Boolean(snapshot.riders?.breathWeapon)
     },
     overrides: {
       attackBonus: 0,

@@ -375,7 +375,9 @@ export const COMBAT_SIM_DEFAULTS = Object.freeze({
   trials: 500,
   startingDistance: 30,
   clustering: "normal",
-  flankingMode: "auto",
+  flankingMode: "realistic",
   targetPolicy: "focus-fire",
+  resourceMode: "full",
+  allowHealing: true,
   pcDyingRules: true
 });

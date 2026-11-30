@@ -153,7 +153,8 @@ function makeWizardFixture({ id = "pc-wizard", name = "Ezren", level = 5 } = {})
           prepared: { value: "prepared" },
           slots: {
             slot1: { max: 3, prepared: [{ id: "sp-fb1" }, { id: "sp-fear" }] },
-            slot3: { max: 2, prepared: [{ id: "sp-fireball" }, { id: "sp-fireball" }] }
+            slot3: { max: 2, prepared: [{ id: "sp-fireball" }, { id: "sp-fireball" }] },
+            slot4: { max: 1, prepared: [{ id: "sp-fly" }] }
           }
         }
       },
@@ -578,5 +579,152 @@ test("runMonteCarloSimulation reports progress and honours AbortSignal cancellat
   await assert.rejects(
     () => runMonteCarloSimulation([fighter], [goblin], { trials: 100 }, { signal: ac.signal }),
     (err) => err?.name === "AbortError"
+  );
+});
+
+test("turning off healing (empty enabledSpellIds, per-actor allowHealing, or global allowHealing) produces strictly 0 healing", () => {
+  const fighter = makeFighterFixture({ level: 5, hp: 68, ac: 23, atk: 15 });
+  const cleric = makeClericFixture();
+  // Give the cleric Battle Medicine + Medicine skill too, so we prove ALL healing paths stop
+  cleric.skills = { medicine: { mod: 13 } };
+  cleric.items.push({
+    id: "feat-bm",
+    type: "feat",
+    slug: "battle-medicine",
+    name: "Battle Medicine",
+    system: { category: "skill", actionType: { value: "action" }, actions: { value: 1 }, description: { value: "" } }
+  });
+  const ogre = makeNpcFixture({ id: "ogre-heal-test", name: "Ogre", level: 5, hp: 75, ac: 21, atk: 14, dmg: "2d8+6" });
+
+  // 1. Unchecking the Cleric's only spell (enabledSpellIds: []) + disabling battleMedicine -> 0 healing
+  const uncheckedRes = runSimulationSync(
+    [
+      toRosterEntry(fighter),
+      toRosterEntry(cleric, {
+        configPatch: {
+          spellMode: "optimal",
+          enabledSpellIds: [],
+          tactics: { battleMedicine: false }
+        }
+      })
+    ],
+    [toRosterEntry(ogre, { quantity: 2 })],
+    { trials: 50, seed: "no-heal-empty-list", startingDistance: 0 }
+  );
+  const c1 = uncheckedRes.combatantBreakdown.find((c) => c.entryId === "pc-cleric");
+  assert.equal(c1.avgHealingDone, 0, `Expected 0 healing when enabledSpellIds is [], got ${c1.avgHealingDone}`);
+
+  // 2. Global allowHealing: false stops BOTH Heal spells AND Battle Medicine even while spells/tactics remain checked
+  const globalOff = runSimulationSync(
+    [toRosterEntry(fighter), toRosterEntry(cleric)],
+    [toRosterEntry(ogre, { quantity: 2 })],
+    { trials: 50, seed: "no-heal-global", startingDistance: 0, allowHealing: false }
+  );
+  const c2 = globalOff.combatantBreakdown.find((c) => c.entryId === "pc-cleric");
+  assert.equal(c2.avgHealingDone, 0, `Expected 0 healing when global allowHealing=false, got ${c2.avgHealingDone}`);
+
+  // 3. Per-actor allowHealing: false also stops BOTH Heal spells AND Battle Medicine
+  const actorOff = runSimulationSync(
+    [
+      toRosterEntry(fighter),
+      toRosterEntry(cleric, { configPatch: { tactics: { allowHealing: false } } })
+    ],
+    [toRosterEntry(ogre, { quantity: 2 })],
+    { trials: 50, seed: "no-heal-actor", startingDistance: 0, allowHealing: true }
+  );
+  const c3 = actorOff.combatantBreakdown.find((c) => c.entryId === "pc-cleric");
+  assert.equal(c3.avgHealingDone, 0, `Expected 0 healing when per-actor allowHealing=false, got ${c3.avgHealingDone}`);
+});
+
+test("uses-per-X frequencies, prepared slot caps, and current resource mode are strictly enforced", () => {
+  // 1. NPC with 1/day special ability must fire AT MOST once per fight
+  const boss = makeNpcFixture({ id: "boss-1day", name: "Pyro Boss", level: 5, hp: 160, ac: 22, atk: 13, dmg: "2d6+4" });
+  boss.items.push({
+    id: "boss-nova",
+    type: "action",
+    name: "Solar Nova",
+    system: {
+      actionType: { value: "action" },
+      actions: { value: 2 },
+      frequency: { max: 1, value: 1, per: "day" },
+      description: { value: "<p>Deals @Damage[(8d6)[fire]] with a @Check[reflex|dc:23|basic] save.</p>" }
+    }
+  });
+  const bossSnap = extractActorSnapshot(boss);
+  assert.equal(bossSnap.riders.specialAbilities.length, 1);
+  assert.equal(bossSnap.riders.specialAbilities[0].usesMax, 1);
+  assert.equal(bossSnap.riders.specialAbilities[0].usesLabel, "1/day");
+
+  const fighter = makeFighterFixture({ level: 5, hp: 140, ac: 23, atk: 14 });
+  const sim1Day = runSimulationSync(
+    [toRosterEntry(fighter)],
+    [toRosterEntry(boss)],
+    { trials: 1, seed: "freq-1-day", startingDistance: 0 }
+  );
+  const log = sim1Day.sampleLogs.partyWin?.lines || sim1Day.sampleLogs.enemyWin?.lines || [];
+  const novaLines = log.filter((l) => l.includes("[Solar Nova"));
+  assert.ok(novaLines.length <= 1, `Expected 1/day Solar Nova to fire at most once, saw ${novaLines.length} times`);
+
+  // 2. Prepared caster with Heal in spell list (unprepared) + expended Fireball must NOT cast either in current mode
+  const cleric = makeClericFixture();
+  cleric.items[0].system.slots.slot3.prepared = [{ id: "sp-heal", expended: true }];
+  cleric.items.push({
+    id: "sp-unprepped-soothe",
+    type: "spell",
+    slug: "soothe",
+    name: "Soothe",
+    system: {
+      level: { value: 3 },
+      location: { value: "entry-divine" },
+      time: { value: "2" },
+      range: { value: "30 feet" },
+      traits: { value: ["healing"] }
+    }
+  });
+  const snap = extractActorSnapshot(cleric);
+  // Unprepared Soothe must NOT be added when prepared slot table exists
+  assert.equal(snap.spells.some((s) => s.slug === "soothe"), false);
+  // Expended Heal has preparedCurrentCount === 0
+  const healSp = snap.spells.find((s) => s.slug === "heal");
+  assert.equal(healSp.preparedCount, 1);
+  assert.equal(healSp.preparedCurrentCount, 0);
+
+  const currentRes = runSimulationSync(
+    [toRosterEntry(fighter), toRosterEntry(cleric)],
+    [toRosterEntry(makeNpcFixture({ id: "ogre-exp", level: 5, hp: 75, ac: 21, atk: 14, dmg: "2d8+6" }), { quantity: 2 })],
+    { trials: 40, seed: "expended-slots", resourceMode: "current" }
+  );
+  const cStats = currentRes.combatantBreakdown.find((c) => c.entryId === "pc-cleric");
+  assert.equal(cStats.avgHealingDone, 0, "Expected 0 healing when prepared Heal slot is already expended in current mode");
+});
+
+test("Shield Block is gated on feat ownership and Strike persistent damage ticks across rounds", () => {
+  const noFeatFighter = makeFighterFixture({ id: "f-nofeat", level: 5, hp: 68, ac: 23, atk: 15 });
+  const snapNoFeat = extractActorSnapshot(noFeatFighter);
+  assert.equal(snapNoFeat.shield.hasShieldBlock, false);
+  assert.equal(createDefaultLoadoutConfig(snapNoFeat).tactics.shieldBlock, false);
+
+  const withFeatFighter = makeFighterFixture({ id: "f-feat", level: 5, hp: 68, ac: 23, atk: 15 });
+  withFeatFighter.items.push({
+    id: "feat-sb",
+    type: "feat",
+    slug: "shield-block",
+    name: "Shield Block",
+    system: { category: "general", actionType: { value: "reaction" }, description: { value: "" } }
+  });
+  const snapWithFeat = extractActorSnapshot(withFeatFighter);
+  assert.equal(snapWithFeat.shield.hasShieldBlock, true);
+  assert.equal(createDefaultLoadoutConfig(snapWithFeat).tactics.shieldBlock, true);
+
+  // NPC Strike with persistent bleed damage deals noticeably more total damage than without persistent bleed
+  const bleedNpc = makeNpcFixture({ id: "bleeder", name: "Bleeder", level: 5, hp: 75, ac: 21, atk: 15, dmg: "2d6+5" });
+  bleedNpc.items[0].system.damageRolls.bleed = { damage: "2d6", damageType: "bleed", category: "persistent" };
+  const plainNpc = makeNpcFixture({ id: "plain", name: "Plain", level: 5, hp: 75, ac: 21, atk: 15, dmg: "2d6+5" });
+
+  const vsBleed = runSimulationSync([toRosterEntry(noFeatFighter)], [toRosterEntry(bleedNpc)], { trials: 120, seed: "bleed-cmp", startingDistance: 0 });
+  const vsPlain = runSimulationSync([toRosterEntry(noFeatFighter)], [toRosterEntry(plainNpc)], { trials: 120, seed: "bleed-cmp", startingDistance: 0 });
+  assert.ok(
+    vsBleed.avgPartyHpPct < vsPlain.avgPartyHpPct,
+    `Expected persistent bleed to reduce remaining party HP (${vsBleed.avgPartyHpPct}% vs ${vsPlain.avgPartyHpPct}%)`
   );
 });
