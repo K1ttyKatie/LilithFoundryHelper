@@ -3,7 +3,7 @@
  */
 
 export const MODULE_ID = "lilith-helper-module";
-export const MODULE_VERSION = "0.2.0";
+export const MODULE_VERSION = "0.3.0";
 
 export const SETTINGS = {
   ALLOW_ASSISTANT_GM: "allowAssistantGM",

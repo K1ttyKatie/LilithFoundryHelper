@@ -1,8 +1,8 @@
 {
   "id": "lilith-helper-module",
   "title": "Lilith Helper Module",
-  "description": "All-in-one GM workbench for Foundry VTT v14 and Pathfinder 2e: interactive visual previews, regeneration, per-row customization, guard rails, and session rollback across 10 actor, token, shop, and world utilities.",
-  "version": "0.2.0",
+  "description": "All-in-one GM workbench for Foundry VTT v14 and Pathfinder 2e: interactive visual previews, regeneration, per-row customization, guard rails, session rollback, and local YouTube-to-MP3 music import across 11 actor, token, shop, audio, and world utilities.",
+  "version": "0.3.0",
   "authors": [
     {
       "name": "Lilith"
