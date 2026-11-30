@@ -26,7 +26,7 @@
       </div>
     </div>
 
-    <div class="lhm-grid-4">
+    <div class="lhm-sim-search-grid">
       <label class="lhm-field">
         <span>Search World Actors &amp; Bestiaries</span>
         <input type="text" data-field="pickerQuery" data-live-input="true" value="{{tool.pickerQuery}}" placeholder="Name, trait, or pack (e.g. goblin, dragon)..." />
@@ -39,30 +39,26 @@
           {{/each}}
         </select>
       </label>
-      <div class="lhm-grid-2">
-        <label class="lhm-field">
-          <span>Min Lvl</span>
-          <input type="number" data-field="pickerMinLevel" min="-1" max="25" value="{{tool.pickerMinLevel}}" placeholder="-1" />
-        </label>
-        <label class="lhm-field">
-          <span>Max Lvl</span>
-          <input type="number" data-field="pickerMaxLevel" min="-1" max="25" value="{{tool.pickerMaxLevel}}" placeholder="25" />
-        </label>
-      </div>
-      <div class="lhm-grid-2">
-        <label class="lhm-field">
-          <span>Add Qty</span>
-          <input type="number" data-field="pickerAddQty" min="1" max="20" value="{{tool.pickerAddQty}}" />
-        </label>
-        <label class="lhm-field">
-          <span>Template</span>
-          <select data-field="pickerAddAdjustment">
-            {{#each tool.pickerAddAdjustmentOptions}}
-              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
-            {{/each}}
-          </select>
-        </label>
-      </div>
+      <label class="lhm-field">
+        <span>Min Lvl</span>
+        <input type="number" data-field="pickerMinLevel" min="-1" max="25" value="{{tool.pickerMinLevel}}" placeholder="-1" />
+      </label>
+      <label class="lhm-field">
+        <span>Max Lvl</span>
+        <input type="number" data-field="pickerMaxLevel" min="-1" max="25" value="{{tool.pickerMaxLevel}}" placeholder="25" />
+      </label>
+      <label class="lhm-field">
+        <span>Add Qty</span>
+        <input type="number" data-field="pickerAddQty" min="1" max="20" value="{{tool.pickerAddQty}}" />
+      </label>
+      <label class="lhm-field">
+        <span>Template</span>
+        <select data-field="pickerAddAdjustment">
+          {{#each tool.pickerAddAdjustmentOptions}}
+            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
     </div>
 
     <div class="lhm-sim-picker-list">
