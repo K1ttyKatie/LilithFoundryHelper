@@ -1097,6 +1097,58 @@
   font-size: 0.8rem;
 }
 
+.lilith-helper-module .lhm-sim-cov-list {
+  margin: 0.35rem 0 0;
+  padding-inline-start: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.77rem;
+}
+
+.lilith-helper-module .lhm-sim-badge-high {
+  border-color: rgba(201, 56, 56, 0.85);
+  background: rgba(201, 56, 56, 0.18);
+}
+
+.lilith-helper-module .lhm-sim-override-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 0.4rem;
+}
+
+.lilith-helper-module .lhm-sim-advanced-panel {
+  padding: 0.5rem;
+  border: 1px dashed var(--lhm-border);
+  border-radius: var(--lhm-radius);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.lilith-helper-module .lhm-sim-alert {
+  padding: 0.4rem 0.55rem;
+  border-radius: var(--lhm-radius);
+  font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.lilith-helper-module .lhm-sim-alert-warn {
+  background: rgba(201, 162, 39, 0.12);
+  border: 1px solid rgba(201, 162, 39, 0.5);
+}
+
+.lilith-helper-module .lhm-sim-alert-error {
+  background: rgba(201, 56, 56, 0.15);
+  border: 1px solid rgba(201, 56, 56, 0.65);
+}
+
+.lilith-helper-module .lhm-sim-log-filter {
+  min-inline-size: 8.5rem;
+}
+
 .lilith-helper-module .lhm-sim-inline-field {
   min-inline-size: 8.5rem;
 }

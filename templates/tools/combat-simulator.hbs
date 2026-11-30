@@ -3,28 +3,42 @@
   <div class="lhm-card">
     <div class="lhm-row lhm-row-between lhm-wrap">
       <div class="lhm-row lhm-wrap">
-        <span class="lhm-badge lhm-badge-accent"><i class="fa-solid fa-shield-halved"></i> {{tool.compendiumCount}} Bestiary NPCs Indexed</span>
+        <span class="lhm-badge lhm-badge-accent">
+          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> {{tool.compendiumCount}} Bestiary NPCs Indexed
+        </span>
         {{#if tool.hasBudget}}
           <span class="lhm-badge lhm-sim-severity-{{tool.budget.severityKey}}">
-            PF2e Budget: {{tool.budget.severity}} ({{tool.budget.totalXp}} XP • Party Avg Lvl {{tool.budget.partyAvgLevel}})
+            <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
+            PF2e Budget: {{tool.budget.severity}} ({{tool.budget.totalXp}} XP{{#unless tool.budget.isComplete}}*{{/unless}} • Ref Lvl {{tool.budget.partyAvgLevel}} • Award {{tool.budget.awardedXp}} XP)
+          </span>
+        {{/if}}
+        {{#if tool.hasCoverageItems}}
+          <span class="lhm-badge" title="Modeled / Partial / Unsupported combat abilities across current rosters">
+            Coverage: {{tool.globalCoverage.modeled}} modeled{{#if tool.globalCoverage.partial}} • {{tool.globalCoverage.partial}} partial{{/if}}{{#if tool.globalCoverage.unsupported}} • {{tool.globalCoverage.unsupported}} unmodeled{{/if}}
           </span>
         {{/if}}
       </div>
       <div class="lhm-row lhm-wrap">
         <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="loadActiveParty" {{#if tool.isBusy}}disabled{{/if}}>
-          <i class="fa-solid fa-users"></i> Load Party
+          <i class="fa-solid fa-users" aria-hidden="true"></i> Load Party
         </button>
         <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="addSelectedToParty" {{#if tool.isBusy}}disabled{{/if}}>
-          <i class="fa-solid fa-user-plus"></i> Selected → Party
+          <i class="fa-solid fa-user-plus" aria-hidden="true"></i> Selected → Party
         </button>
         <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="addSelectedToEnemy" {{#if tool.isBusy}}disabled{{/if}}>
-          <i class="fa-solid fa-skull"></i> Selected → Enemy
+          <i class="fa-solid fa-skull" aria-hidden="true"></i> Selected → Enemy
         </button>
         <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="rebuildActorIndex" {{#if tool.isBusy}}disabled{{/if}}>
-          <i class="fa-solid fa-rotate"></i> Refresh Index
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh Index
         </button>
       </div>
     </div>
+
+    {{#if tool.loadError}}
+      <div class="lhm-sim-alert lhm-sim-alert-error" role="alert">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{tool.loadError}}
+      </div>
+    {{/if}}
 
     <div class="lhm-sim-search-grid">
       <label class="lhm-field">
@@ -48,11 +62,11 @@
         <input type="number" data-field="pickerMaxLevel" min="-1" max="25" value="{{tool.pickerMaxLevel}}" placeholder="25" />
       </label>
       <label class="lhm-field">
-        <span>Add Qty</span>
-        <input type="number" data-field="pickerAddQty" min="1" max="20" value="{{tool.pickerAddQty}}" />
+        <span>Add Qty (1–12)</span>
+        <input type="number" data-field="pickerAddQty" min="1" max="12" value="{{tool.pickerAddQty}}" />
       </label>
       <label class="lhm-field">
-        <span>Template</span>
+        <span>NPC Template</span>
         <select data-field="pickerAddAdjustment">
           {{#each tool.pickerAddAdjustmentOptions}}
             <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
@@ -61,13 +75,19 @@
       </label>
     </div>
 
-    <div class="lhm-sim-picker-list">
+    <div class="lhm-sim-picker-list" role="list" aria-label="Matching PF2e Actors">
       {{#if tool.pickerResults.length}}
         {{#each tool.pickerResults}}
-          <div class="lhm-sim-picker-row">
+          <div class="lhm-sim-picker-row" role="listitem">
             <img src="{{img}}" alt="" class="lhm-thumb-xs" />
             <div class="lhm-sim-picker-info">
-              <strong class="lhm-truncate">{{name}}</strong>
+              <div class="lhm-row lhm-wrap">
+                <strong class="lhm-truncate">{{name}}</strong>
+                <span class="lhm-badge">{{typeLabel}}</span>
+                {{#if alreadyInRoster}}
+                  <span class="lhm-badge lhm-muted" title="Already added to an encounter side">In Roster</span>
+                {{/if}}
+              </div>
               <span class="lhm-muted lhm-text-xs">Lvl {{level}} • {{sourceLabel}}</span>
             </div>
             <div class="lhm-row">
@@ -81,11 +101,11 @@
           </div>
         {{/each}}
       {{else}}
-        <div class="lhm-empty-note">No matching World PCs/NPCs or Compendium Bestiary entries found. Try broadening your search or level filter.</div>
+        <div class="lhm-empty-note">No matching World PCs/NPCs or Compendium Bestiary entries found. Clear search or widen level range.</div>
       {{/if}}
     </div>
     {{#if tool.pickerCapped}}
-      <div class="lhm-muted lhm-text-xs">Showing first 40 of {{tool.pickerTotalMatches}} matches. Refine search to narrow results.</div>
+      <div class="lhm-muted lhm-text-xs">Showing first 40 of {{tool.pickerTotalMatches}} matches. Refine query or level filter to narrow results.</div>
     {{/if}}
   </div>
 
@@ -94,9 +114,9 @@
     {{!-- Party Side --}}
     <div class="lhm-card lhm-sim-side lhm-sim-side-party">
       <div class="lhm-row lhm-row-between lhm-wrap">
-        <h3 class="lhm-section-title"><i class="fa-solid fa-shield"></i> Party Side ({{tool.partyCount}})</h3>
+        <h3 class="lhm-section-title"><i class="fa-solid fa-shield" aria-hidden="true"></i> Party Side ({{tool.partyCount}})</h3>
         {{#if tool.hasParty}}
-          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="clearSide" data-side="party" {{#if tool.isRunning}}disabled{{/if}}>Clear</button>
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="clearSide" data-side="party" {{#if tool.isRunning}}disabled{{/if}}>Clear Side</button>
         {{/if}}
       </div>
 
@@ -109,38 +129,56 @@
                 <div class="lhm-sim-unit-title">
                   <div class="lhm-row lhm-wrap">
                     <strong>{{name}}</strong>
-                    <span class="lhm-badge">Lvl {{level}}</span>
-                    {{#if unmodeledCount}}
-                      <span class="lhm-badge lhm-badge-warn" title="Some prose-only spells or feats are not auto-simulated; expand Configure to review.">Unmodeled ({{unmodeledCount}})</span>
+                    <span class="lhm-badge">Lvl {{level}} {{sizeLabel}}</span>
+                    {{#if isSyntheticToken}}
+                      <span class="lhm-badge" title="Unlinked scene token snapshot">Token</span>
+                    {{/if}}
+                    {{#if isDuplicateImport}}
+                      <span class="lhm-badge" title="Separate entry of an already-imported actor">Duplicate</span>
+                    {{/if}}
+                    {{#if hasOverrides}}
+                      <span class="lhm-badge lhm-badge-accent" title="Hypothetical manual stat overrides active">Overridden</span>
+                    {{/if}}
+                    {{#if hasHighImpactGap}}
+                      <span class="lhm-badge lhm-sim-badge-high" title="High-impact unmodeled mechanic detected; open Configure to inspect.">
+                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> High-Impact Gap
+                      </span>
+                    {{else if unmodeledCount}}
+                      <span class="lhm-badge lhm-badge-warn" title="Partial or unmodeled prose abilities; open Configure for details.">
+                        Coverage: +{{unmodeledCount}} note(s)
+                      </span>
                     {{/if}}
                   </div>
                   <div class="lhm-muted lhm-text-xs">
-                    HP {{#if isInjuredOnSheet}}{{currentHp}}/{{/if}}{{maxHp}} • AC {{ac}} • F/R/W {{fort}}/{{ref}}/{{will}} • Spd {{speed}}ft
+                    HP {{#if isInjuredOnSheet}}{{currentHp}}/{{/if}}{{maxHp}} • AC {{ac}} • F/R/W {{fort}}/{{ref}}/{{will}} • Spd {{speedText}}
                   </div>
                   <div class="lhm-muted lhm-text-xs">
                     {{activeWeaponLabel}} • Spells: {{spellModeLabel}}
                   </div>
                 </div>
                 <div class="lhm-sim-unit-controls">
-                  <label class="lhm-sim-qty-wrap" title="Quantity">
+                  <label class="lhm-sim-qty-wrap" title="Independent Clones (1–12)">
                     <span>×</span>
-                    <input type="number" class="lhm-sim-qty-input" data-field="entry.quantity" data-side="party" data-entry-id="{{entryId}}" min="1" max="20" value="{{quantity}}" />
+                    <input type="number" class="lhm-sim-qty-input" aria-label="Quantity for {{name}}" data-field="entry.quantity" data-side="party" data-entry-id="{{entryId}}" min="1" max="12" value="{{quantity}}" />
                   </label>
                   {{#unless isPC}}
-                    <select class="lhm-sim-adj-select" data-field="entry.adjustment" data-side="party" data-entry-id="{{entryId}}" title="Elite / Weak Adjustment">
+                    <select class="lhm-sim-adj-select" aria-label="NPC Adjustment for {{name}}" data-field="entry.adjustment" data-side="party" data-entry-id="{{entryId}}">
                       {{#each adjustmentOptions}}
                         <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
                       {{/each}}
                     </select>
                   {{/unless}}
-                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="toggleExpand" data-side="party" data-entry-id="{{entryId}}">
-                    <i class="fa-solid {{#if expanded}}fa-chevron-up{{else}}fa-sliders{{/if}}"></i> {{#if expanded}}Hide{{else}}Configure{{/if}}
+                  <button type="button" class="lhm-btn-xs" aria-expanded="{{#if expanded}}true{{else}}false{{/if}}" data-action="toolAction" data-sub-action="toggleExpand" data-side="party" data-entry-id="{{entryId}}">
+                    <i class="fa-solid {{#if expanded}}fa-chevron-up{{else}}fa-sliders{{/if}}" aria-hidden="true"></i> {{#if expanded}}Hide{{else}}Configure{{/if}}
+                  </button>
+                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="refreshEntry" data-side="party" data-entry-id="{{entryId}}" title="Re-read Actor Sheet">
+                    <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
                   </button>
                   <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="moveSide" data-side="party" data-entry-id="{{entryId}}" title="Move to Enemy side">
-                    <i class="fa-solid fa-right-left"></i>
+                    <i class="fa-solid fa-right-left" aria-hidden="true"></i>
                   </button>
-                  <button type="button" class="lhm-btn-xs lhm-btn-danger" data-action="toolAction" data-sub-action="removeEntry" data-side="party" data-entry-id="{{entryId}}" title="Remove">
-                    <i class="fa-solid fa-trash"></i>
+                  <button type="button" class="lhm-btn-xs lhm-btn-danger" data-action="toolAction" data-sub-action="removeEntry" data-side="party" data-entry-id="{{entryId}}" title="Remove {{name}}">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
                   </button>
                 </div>
               </div>
@@ -151,12 +189,21 @@
                     <div class="lhm-text-xs lhm-muted"><strong>IWR:</strong> {{iwrSummary}}</div>
                   {{/if}}
 
+                  <div class="lhm-row lhm-row-between lhm-wrap">
+                    <strong class="lhm-text-xs">Actor Tactical Policy</strong>
+                    <select data-field="entry.policy" data-side="party" data-entry-id="{{entryId}}">
+                      {{#each unitPolicyOptions}}
+                        <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+                      {{/each}}
+                    </select>
+                  </div>
+
                   <div class="lhm-sim-drawer-block">
                     <div class="lhm-row lhm-row-between lhm-wrap">
                       <strong>Weapons &amp; Strikes</strong>
                       <select data-field="entry.weaponMode" data-side="party" data-entry-id="{{entryId}}">
-                        <option value="optimal" {{#if isWeaponOptimal}}selected{{/if}}>Auto-Optimal (Best per range/IWR)</option>
-                        <option value="custom" {{#if isWeaponCustom}}selected{{/if}}>Custom Selected Weapons Only</option>
+                        <option value="optimal" {{#if isWeaponOptimal}}selected{{/if}}>Auto-Tactical (Held Ready Weapons)</option>
+                        <option value="custom" {{#if isWeaponCustom}}selected{{/if}}>Custom Selected Strikes (Includes Draw Cost)</option>
                       </select>
                     </div>
                     {{#if strikes.length}}
@@ -164,7 +211,7 @@
                         {{#each strikes}}
                           <label class="lhm-sim-check-row">
                             <input type="checkbox" data-field="entry.strikeToggle" data-side="party" data-entry-id="{{../entryId}}" data-strike-id="{{id}}" {{#if enabled}}checked{{/if}} />
-                            <span><strong>{{name}}</strong> — {{summary}}{{#if traitsText}} <em class="lhm-muted">({{traitsText}})</em>{{/if}}</span>
+                            <span><strong>{{name}}</strong> ({{hands}}H) — {{summary}}{{#if traitsText}} <em class="lhm-muted">({{traitsText}})</em>{{/if}}</span>
                           </label>
                         {{/each}}
                       </div>
@@ -187,7 +234,11 @@
                         {{#each spells}}
                           <label class="lhm-sim-check-row">
                             <input type="checkbox" data-field="entry.spellToggle" data-side="party" data-entry-id="{{../entryId}}" data-spell-id="{{id}}" {{#if enabled}}checked{{/if}} />
-                            <span><span class="lhm-badge">{{roleBadge}}</span> <strong>{{name}}</strong> <span class="lhm-muted lhm-text-xs">({{rankLabel}}, {{actionCost}}A{{#if usesLabel}}, {{usesLabel}}{{/if}})</span></span>
+                            <span>
+                              <span class="lhm-badge">{{roleBadge}}</span>
+                              <strong>{{name}}</strong>
+                              <span class="lhm-muted lhm-text-xs">({{rankLabel}}, {{actionCost}}A{{#if usesLabel}}, {{usesLabel}}{{/if}}{{#if isPartial}}, partial rider{{/if}})</span>
+                            </span>
                           </label>
                         {{/each}}
                       </div>
@@ -197,7 +248,7 @@
                   </div>
 
                   <div class="lhm-sim-drawer-block">
-                    <strong>Tactics &amp; Combat Riders</strong>
+                    <strong>Tactics, Class &amp; Skill Actions</strong>
                     <div class="lhm-row lhm-wrap">
                       <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.flanking" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.flanking}}checked{{/if}} /> Seek Flanking</label>
                       {{#if hasAnyHealing}}
@@ -205,17 +256,22 @@
                       {{/if}}
                       {{#if hasShield}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.raiseShield" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.raiseShield}}checked{{/if}} /> Raise Shield ({{shieldLabel}})</label>
-                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.shieldBlock" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.shieldBlock}}checked{{/if}} /> Shield Block{{#unless hasShieldBlockFeat}} <em class="lhm-muted">(no feat)</em>{{/unless}}</label>
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.shieldBlock" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.shieldBlock}}checked{{/if}} {{#unless hasShieldBlockFeat}}disabled{{/unless}} /> Shield Block{{#unless hasShieldBlockFeat}} <em class="lhm-muted">(requires feat)</em>{{/unless}}</label>
                       {{/if}}
                       {{#if hasIntimidation}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.demoralize" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.demoralize}}checked{{/if}} /> Demoralize</label>
                       {{/if}}
-                      <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.reactiveStrike" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.reactiveStrike}}checked{{/if}} /> Reactive Strike</label>
+                      {{#if hasAthletics}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.athleticsManeuvers" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.athleticsManeuvers}}checked{{/if}} /> Trip / Athletics</label>
+                      {{/if}}
+                      {{#if riders.reactiveStrike}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.reactiveStrike" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.reactiveStrike}}checked{{/if}} /> Reactive Strike</label>
+                      {{/if}}
                       {{#if riders.sneakAttackDice}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.sneakAttack" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.sneakAttack}}checked{{/if}} /> Sneak Attack (+{{riders.sneakAttackDice}}d6)</label>
                       {{/if}}
                       {{#if riders.rageDamage}}
-                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.rage" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.rage}}checked{{/if}} /> Rage (+{{riders.rageDamage}})</label>
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.rage" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.rage}}checked{{/if}} /> Rage (+{{riders.rageDamage}}{{#if riders.quickTempered}}, Quick-Tempered{{/if}})</label>
                       {{/if}}
                       {{#if riders.flurryOfBlows}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.flurryOfBlows" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.flurryOfBlows}}checked{{/if}} /> Flurry of Blows</label>
@@ -226,15 +282,27 @@
                       {{#if riders.viciousSwing}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.viciousSwing" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.viciousSwing}}checked{{/if}} /> Vicious Swing</label>
                       {{/if}}
-                      {{#if hasMedicine}}
-                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.battleMedicine" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.battleMedicine}}checked{{/if}} /> Battle Medicine</label>
+                      {{#if riders.championReaction}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.championReaction" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.championReaction}}checked{{/if}} /> Champion Reaction ({{riders.championReaction}})</label>
+                      {{/if}}
+                      {{#if riders.exploitVulnerability}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.exploitVulnerability" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.exploitVulnerability}}checked{{/if}} /> Exploit Vulnerability</label>
+                      {{/if}}
+                      {{#if riders.spellstrike}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.spellstrike" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.spellstrike}}checked{{/if}} /> Spellstrike</label>
+                      {{/if}}
+                      {{#if riders.battleMedicine}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.battleMedicine" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.battleMedicine}}checked{{/if}} {{#unless hasTrainedMedicine}}disabled{{/unless}} /> Battle Medicine</label>
+                      {{/if}}
+                      {{#if hasSpecialAbilities}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.breathWeapon" data-side="party" data-entry-id="{{entryId}}" {{#if tactics.breathWeapon}}checked{{/if}} /> Special: {{specialAbilitiesSummary}}</label>
                       {{/if}}
                     </div>
                   </div>
 
                   <div class="lhm-sim-drawer-block">
-                    <strong>Manual Overrides</strong>
-                    <div class="lhm-grid-4">
+                    <strong>Hypothetical Manual Overrides</strong>
+                    <div class="lhm-sim-override-grid">
                       <label class="lhm-field">
                         <span>Attack +/-</span>
                         <input type="number" data-field="entry.override.attackBonus" data-side="party" data-entry-id="{{entryId}}" value="{{overrides.attackBonus}}" />
@@ -242,6 +310,14 @@
                       <label class="lhm-field">
                         <span>Bonus Dmg</span>
                         <input type="text" data-field="entry.override.damageBonusFormula" data-side="party" data-entry-id="{{entryId}}" value="{{overrides.damageBonusFormula}}" placeholder="e.g. 1d6" />
+                      </label>
+                      <label class="lhm-field">
+                        <span>Dmg Type</span>
+                        <select data-field="entry.override.damageBonusType" data-side="party" data-entry-id="{{entryId}}">
+                          {{#each damageTypeOptions}}
+                            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{id}}</option>
+                          {{/each}}
+                        </select>
                       </label>
                       <label class="lhm-field">
                         <span>AC +/-</span>
@@ -254,11 +330,20 @@
                     </div>
                   </div>
 
-                  {{#if unmodeledCount}}
-                    <div class="lhm-sim-unmodeled-box">
-                      <strong>Unmodeled Prose Abilities ({{unmodeledCount}}):</strong>
-                      <span class="lhm-text-xs lhm-muted">{{#each unmodeledList}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</span>
-                    </div>
+                  {{#if unsupportedRecords.length}}
+                    <details class="lhm-sim-unmodeled-box">
+                      <summary>
+                        <strong>Model Coverage Notes ({{covSummary.modeled}} modeled • {{unsupportedRecords.length}} partial/unmodeled)</strong>
+                      </summary>
+                      <ul class="lhm-sim-cov-list">
+                        {{#each unsupportedRecords}}
+                          <li>
+                            <span class="lhm-badge">{{status}} ({{impact}})</span>
+                            <strong>{{name}}:</strong> {{reason}}
+                          </li>
+                        {{/each}}
+                      </ul>
+                    </details>
                   {{/if}}
                 </div>
               {{/if}}
@@ -273,9 +358,9 @@
     {{!-- Enemy Side --}}
     <div class="lhm-card lhm-sim-side lhm-sim-side-enemy">
       <div class="lhm-row lhm-row-between lhm-wrap">
-        <h3 class="lhm-section-title"><i class="fa-solid fa-skull"></i> Enemy Side ({{tool.enemyCount}})</h3>
+        <h3 class="lhm-section-title"><i class="fa-solid fa-skull" aria-hidden="true"></i> Enemy Side ({{tool.enemyCount}})</h3>
         {{#if tool.hasEnemies}}
-          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="clearSide" data-side="enemy" {{#if tool.isRunning}}disabled{{/if}}>Clear</button>
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="clearSide" data-side="enemy" {{#if tool.isRunning}}disabled{{/if}}>Clear Side</button>
         {{/if}}
       </div>
 
@@ -288,38 +373,51 @@
                 <div class="lhm-sim-unit-title">
                   <div class="lhm-row lhm-wrap">
                     <strong>{{name}}</strong>
-                    <span class="lhm-badge">Lvl {{level}}</span>
-                    {{#if unmodeledCount}}
-                      <span class="lhm-badge lhm-badge-warn" title="Some prose-only spells or feats are not auto-simulated; expand Configure to review.">Unmodeled ({{unmodeledCount}})</span>
+                    <span class="lhm-badge">Lvl {{level}} {{sizeLabel}}</span>
+                    {{#if isSyntheticToken}}
+                      <span class="lhm-badge" title="Unlinked scene token snapshot">Token</span>
+                    {{/if}}
+                    {{#if hasOverrides}}
+                      <span class="lhm-badge lhm-badge-accent">Overridden</span>
+                    {{/if}}
+                    {{#if hasHighImpactGap}}
+                      <span class="lhm-badge lhm-sim-badge-high">
+                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> High-Impact Gap
+                      </span>
+                    {{else if unmodeledCount}}
+                      <span class="lhm-badge lhm-badge-warn">Coverage: +{{unmodeledCount}} note(s)</span>
                     {{/if}}
                   </div>
                   <div class="lhm-muted lhm-text-xs">
-                    HP {{#if isInjuredOnSheet}}{{currentHp}}/{{/if}}{{maxHp}} • AC {{ac}} • F/R/W {{fort}}/{{ref}}/{{will}} • Spd {{speed}}ft
+                    HP {{#if isInjuredOnSheet}}{{currentHp}}/{{/if}}{{maxHp}} • AC {{ac}} • F/R/W {{fort}}/{{ref}}/{{will}} • Spd {{speedText}}
                   </div>
                   <div class="lhm-muted lhm-text-xs">
                     {{activeWeaponLabel}} • Spells: {{spellModeLabel}}
                   </div>
                 </div>
                 <div class="lhm-sim-unit-controls">
-                  <label class="lhm-sim-qty-wrap" title="Quantity">
+                  <label class="lhm-sim-qty-wrap" title="Independent Clones (1–12)">
                     <span>×</span>
-                    <input type="number" class="lhm-sim-qty-input" data-field="entry.quantity" data-side="enemy" data-entry-id="{{entryId}}" min="1" max="20" value="{{quantity}}" />
+                    <input type="number" class="lhm-sim-qty-input" aria-label="Quantity for {{name}}" data-field="entry.quantity" data-side="enemy" data-entry-id="{{entryId}}" min="1" max="12" value="{{quantity}}" />
                   </label>
                   {{#unless isPC}}
-                    <select class="lhm-sim-adj-select" data-field="entry.adjustment" data-side="enemy" data-entry-id="{{entryId}}" title="Elite / Weak Adjustment">
+                    <select class="lhm-sim-adj-select" aria-label="NPC Adjustment for {{name}}" data-field="entry.adjustment" data-side="enemy" data-entry-id="{{entryId}}">
                       {{#each adjustmentOptions}}
                         <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
                       {{/each}}
                     </select>
                   {{/unless}}
-                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="toggleExpand" data-side="enemy" data-entry-id="{{entryId}}">
-                    <i class="fa-solid {{#if expanded}}fa-chevron-up{{else}}fa-sliders{{/if}}"></i> {{#if expanded}}Hide{{else}}Configure{{/if}}
+                  <button type="button" class="lhm-btn-xs" aria-expanded="{{#if expanded}}true{{else}}false{{/if}}" data-action="toolAction" data-sub-action="toggleExpand" data-side="enemy" data-entry-id="{{entryId}}">
+                    <i class="fa-solid {{#if expanded}}fa-chevron-up{{else}}fa-sliders{{/if}}" aria-hidden="true"></i> {{#if expanded}}Hide{{else}}Configure{{/if}}
+                  </button>
+                  <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="refreshEntry" data-side="enemy" data-entry-id="{{entryId}}" title="Re-read Actor Sheet">
+                    <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
                   </button>
                   <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="moveSide" data-side="enemy" data-entry-id="{{entryId}}" title="Move to Party side">
-                    <i class="fa-solid fa-right-left"></i>
+                    <i class="fa-solid fa-right-left" aria-hidden="true"></i>
                   </button>
-                  <button type="button" class="lhm-btn-xs lhm-btn-danger" data-action="toolAction" data-sub-action="removeEntry" data-side="enemy" data-entry-id="{{entryId}}" title="Remove">
-                    <i class="fa-solid fa-trash"></i>
+                  <button type="button" class="lhm-btn-xs lhm-btn-danger" data-action="toolAction" data-sub-action="removeEntry" data-side="enemy" data-entry-id="{{entryId}}" title="Remove {{name}}">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
                   </button>
                 </div>
               </div>
@@ -330,12 +428,21 @@
                     <div class="lhm-text-xs lhm-muted"><strong>IWR:</strong> {{iwrSummary}}</div>
                   {{/if}}
 
+                  <div class="lhm-row lhm-row-between lhm-wrap">
+                    <strong class="lhm-text-xs">Actor Tactical Policy</strong>
+                    <select data-field="entry.policy" data-side="enemy" data-entry-id="{{entryId}}">
+                      {{#each unitPolicyOptions}}
+                        <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+                      {{/each}}
+                    </select>
+                  </div>
+
                   <div class="lhm-sim-drawer-block">
                     <div class="lhm-row lhm-row-between lhm-wrap">
                       <strong>Weapons &amp; Strikes</strong>
                       <select data-field="entry.weaponMode" data-side="enemy" data-entry-id="{{entryId}}">
-                        <option value="optimal" {{#if isWeaponOptimal}}selected{{/if}}>Auto-Optimal (Best per range/IWR)</option>
-                        <option value="custom" {{#if isWeaponCustom}}selected{{/if}}>Custom Selected Weapons Only</option>
+                        <option value="optimal" {{#if isWeaponOptimal}}selected{{/if}}>Auto-Tactical (Held Ready Weapons)</option>
+                        <option value="custom" {{#if isWeaponCustom}}selected{{/if}}>Custom Selected Strikes</option>
                       </select>
                     </div>
                     {{#if strikes.length}}
@@ -376,7 +483,7 @@
                   </div>
 
                   <div class="lhm-sim-drawer-block">
-                    <strong>Tactics &amp; Combat Riders</strong>
+                    <strong>Tactics &amp; Monster Abilities</strong>
                     <div class="lhm-row lhm-wrap">
                       <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.flanking" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.flanking}}checked{{/if}} /> Seek Flanking</label>
                       {{#if hasAnyHealing}}
@@ -384,12 +491,17 @@
                       {{/if}}
                       {{#if hasShield}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.raiseShield" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.raiseShield}}checked{{/if}} /> Raise Shield ({{shieldLabel}})</label>
-                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.shieldBlock" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.shieldBlock}}checked{{/if}} /> Shield Block{{#unless hasShieldBlockFeat}} <em class="lhm-muted">(no feat)</em>{{/unless}}</label>
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.shieldBlock" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.shieldBlock}}checked{{/if}} {{#unless hasShieldBlockFeat}}disabled{{/unless}} /> Shield Block</label>
                       {{/if}}
                       {{#if hasIntimidation}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.demoralize" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.demoralize}}checked{{/if}} /> Demoralize</label>
                       {{/if}}
-                      <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.reactiveStrike" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.reactiveStrike}}checked{{/if}} /> Reactive Strike</label>
+                      {{#if hasAthletics}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.athleticsManeuvers" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.athleticsManeuvers}}checked{{/if}} /> Trip / Grab / Knockdown</label>
+                      {{/if}}
+                      {{#if riders.reactiveStrike}}
+                        <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.reactiveStrike" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.reactiveStrike}}checked{{/if}} /> Reactive Strike</label>
+                      {{/if}}
                       {{#if hasSpecialAbilities}}
                         <label class="lhm-check-inline"><input type="checkbox" data-field="entry.tactics.breathWeapon" data-side="enemy" data-entry-id="{{entryId}}" {{#if tactics.breathWeapon}}checked{{/if}} /> Special Abilities: {{specialAbilitiesSummary}}</label>
                       {{/if}}
@@ -403,8 +515,8 @@
                   </div>
 
                   <div class="lhm-sim-drawer-block">
-                    <strong>Manual Overrides</strong>
-                    <div class="lhm-grid-4">
+                    <strong>Hypothetical Manual Overrides</strong>
+                    <div class="lhm-sim-override-grid">
                       <label class="lhm-field">
                         <span>Attack +/-</span>
                         <input type="number" data-field="entry.override.attackBonus" data-side="enemy" data-entry-id="{{entryId}}" value="{{overrides.attackBonus}}" />
@@ -412,6 +524,14 @@
                       <label class="lhm-field">
                         <span>Bonus Dmg</span>
                         <input type="text" data-field="entry.override.damageBonusFormula" data-side="enemy" data-entry-id="{{entryId}}" value="{{overrides.damageBonusFormula}}" placeholder="e.g. 1d6" />
+                      </label>
+                      <label class="lhm-field">
+                        <span>Dmg Type</span>
+                        <select data-field="entry.override.damageBonusType" data-side="enemy" data-entry-id="{{entryId}}">
+                          {{#each damageTypeOptions}}
+                            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{id}}</option>
+                          {{/each}}
+                        </select>
                       </label>
                       <label class="lhm-field">
                         <span>AC +/-</span>
@@ -424,11 +544,20 @@
                     </div>
                   </div>
 
-                  {{#if unmodeledCount}}
-                    <div class="lhm-sim-unmodeled-box">
-                      <strong>Unmodeled Prose Abilities ({{unmodeledCount}}):</strong>
-                      <span class="lhm-text-xs lhm-muted">{{#each unmodeledList}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</span>
-                    </div>
+                  {{#if unsupportedRecords.length}}
+                    <details class="lhm-sim-unmodeled-box">
+                      <summary>
+                        <strong>Model Coverage Notes ({{covSummary.modeled}} modeled • {{unsupportedRecords.length}} partial/unmodeled)</strong>
+                      </summary>
+                      <ul class="lhm-sim-cov-list">
+                        {{#each unsupportedRecords}}
+                          <li>
+                            <span class="lhm-badge">{{status}} ({{impact}})</span>
+                            <strong>{{name}}:</strong> {{reason}}
+                          </li>
+                        {{/each}}
+                      </ul>
+                    </details>
                   {{/if}}
                 </div>
               {{/if}}
@@ -441,7 +570,7 @@
     </div>
   </div>
 
-  {{!-- 3. Simulation Options & Run Bar --}}
+  {{!-- 3. Simulation Options, Pre-Run Validation & Run Bar --}}
   <div class="lhm-card">
     <div class="lhm-grid-4">
       <label class="lhm-field">
@@ -461,15 +590,15 @@
         </select>
       </label>
       <label class="lhm-field">
-        <span>Party Clustering (AoE)</span>
-        <select data-field="clustering">
-          {{#each tool.clusteringOptions}}
+        <span>Spatial Model</span>
+        <select data-field="spatialMode">
+          {{#each tool.spatialModeOptions}}
             <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
       </label>
       <label class="lhm-field">
-        <span>Flanking Assumption</span>
+        <span>Flanking Rule</span>
         <select data-field="flankingMode">
           {{#each tool.flankingOptions}}
             <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
@@ -478,83 +607,209 @@
       </label>
     </div>
 
+    <div class="lhm-grid-4">
+      <label class="lhm-field">
+        <span>Party AI Policy</span>
+        <select data-field="partyPolicy">
+          {{#each tool.partyPolicyOptions}}
+            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="lhm-field">
+        <span>Enemy AI Policy</span>
+        <select data-field="enemyPolicy">
+          {{#each tool.enemyPolicyOptions}}
+            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="lhm-field">
+        <span>Starting Resources</span>
+        <select data-field="resourceMode">
+          {{#each tool.resourceModeOptions}}
+            <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="lhm-field">
+        <span>Seed (Reproducible)</span>
+        <input type="text" data-field="seed" value="{{tool.seed}}" placeholder="Random (auto-logged)" />
+      </label>
+    </div>
+
+    {{!-- Advanced Rules & Assumptions Disclosure --}}
     <div class="lhm-row lhm-row-between lhm-wrap">
+      <button type="button" class="lhm-btn-xs" aria-expanded="{{#if tool.advancedOpen}}true{{else}}false{{/if}}" data-action="toolAction" data-sub-action="toggleAdvanced">
+        <i class="fa-solid {{#if tool.advancedOpen}}fa-chevron-up{{else}}fa-gear{{/if}}" aria-hidden="true"></i>
+        {{#if tool.advancedOpen}}Hide Advanced Rules &amp; Assumptions{{else}}Advanced Rules &amp; Assumptions{{/if}}
+      </button>
+
       <div class="lhm-row lhm-wrap">
-        <label class="lhm-field lhm-sim-inline-field">
-          <span>Target Focus</span>
-          <select data-field="targetPolicy">
-            {{#each tool.targetPolicyOptions}}
-              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
-            {{/each}}
-          </select>
-        </label>
-        <label class="lhm-field lhm-sim-inline-field">
-          <span>Starting Resources</span>
-          <select data-field="resourceMode">
-            {{#each tool.resourceModeOptions}}
-              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
-            {{/each}}
-          </select>
-        </label>
-        <label class="lhm-field lhm-sim-inline-field">
-          <span>Seed (Optional)</span>
-          <input type="text" data-field="seed" value="{{tool.seed}}" placeholder="Random" />
-        </label>
         <label class="lhm-check-inline">
           <input type="checkbox" data-field="allowHealing" {{#if tool.allowHealing}}checked{{/if}} /> Allow Healing
         </label>
         <label class="lhm-check-inline">
-          <input type="checkbox" data-field="pcDyingRules" {{#if tool.pcDyingRules}}checked{{/if}} /> PC Dying/Wounded Rules
+          <input type="checkbox" data-field="pcDyingRules" {{#if tool.pcDyingRules}}checked{{/if}} /> PC Dying/Wounded
+        </label>
+        <label class="lhm-check-inline">
+          <input type="checkbox" data-field="useHeroPoints" {{#if tool.useHeroPoints}}checked{{/if}} /> Hero Point Stabilize
         </label>
       </div>
+    </div>
 
+    {{#if tool.advancedOpen}}
+      <div class="lhm-sim-advanced-panel">
+        <div class="lhm-grid-4">
+          <label class="lhm-field">
+            <span>Formation Spacing (AoE)</span>
+            <select data-field="clustering">
+              {{#each tool.clusteringOptions}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="lhm-field">
+            <span>Target Priority</span>
+            <select data-field="targetPolicy">
+              {{#each tool.targetPolicyOptions}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="lhm-field">
+            <span>AI Knowledge Policy</span>
+            <select data-field="knowledgeMode">
+              {{#each tool.knowledgeOptions}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="lhm-field">
+            <span>IWR Mitigation Mode</span>
+            <select data-field="iwrMode">
+              {{#each tool.iwrModeOptions}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+        <div class="lhm-grid-4">
+          <label class="lhm-field">
+            <span>Rules Edition</span>
+            <select data-field="rulesetMode">
+              {{#each tool.rulesetOptions}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="lhm-field">
+            <span>Inventory Potions</span>
+            <select data-field="consumablesMode">
+              {{#each tool.consumablesOptions}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="lhm-field">
+            <span>Round Cap (5–100)</span>
+            <input type="number" data-field="maxRounds" min="5" max="100" value="{{tool.maxRounds}}" />
+          </label>
+          <label class="lhm-field">
+            <span>Ref Party Lvl (XP Override)</span>
+            <input type="number" data-field="referencePartyLevel" min="-1" max="25" value="{{tool.referencePartyLevel}}" placeholder="Auto Avg" />
+          </label>
+        </div>
+      </div>
+    {{/if}}
+
+    {{#if tool.validationErrors.length}}
+      {{#if tool.hasParty}}{{#if tool.hasEnemies}}
+        <div class="lhm-sim-alert lhm-sim-alert-error" role="alert">
+          {{#each tool.validationErrors}}<div><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> {{this}}</div>{{/each}}
+        </div>
+      {{/if}}{{/if}}
+    {{/if}}
+
+    {{#if tool.validationWarnings.length}}
+      <div class="lhm-sim-alert lhm-sim-alert-warn">
+        {{#each tool.validationWarnings}}<div><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{this}}</div>{{/each}}
+      </div>
+    {{/if}}
+
+    <div class="lhm-row lhm-row-between lhm-wrap">
+      <div class="lhm-text-xs lhm-muted" aria-live="polite">
+        {{#if tool.statusMessage}}{{tool.statusMessage}}{{else}}Conditional Monte Carlo estimate under active ruleset, snapshots, spatial model, and AI policies.{{/if}}
+      </div>
       <div class="lhm-row lhm-wrap">
         <button type="button" class="lhm-btn" data-action="toolAction" data-sub-action="clearAll" {{#if tool.isRunning}}disabled{{/if}}>
           Clear All
         </button>
         {{#if tool.isRunning}}
           <button type="button" class="lhm-btn lhm-btn-danger" data-action="toolAction" data-sub-action="cancelSimulation">
-            <i class="fa-solid fa-stop"></i> Cancel
+            <i class="fa-solid fa-stop" aria-hidden="true"></i> Cancel
           </button>
         {{else}}
           <button type="button" class="lhm-btn lhm-btn-primary" data-action="toolAction" data-sub-action="runSimulation" {{#unless tool.canRun}}disabled{{/unless}}>
-            <i class="fa-solid fa-play"></i> Run Simulation
+            <i class="fa-solid fa-play" aria-hidden="true"></i> Run Simulation
           </button>
         {{/if}}
       </div>
     </div>
 
     {{#if tool.isRunning}}
-      <div class="lhm-sim-progress-wrap">
+      <div class="lhm-sim-progress-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{tool.progressPct}}">
         <div class="lhm-sim-progress-track">
           <div class="lhm-sim-progress-fill" data-sim-progress-fill style="width: {{tool.progressPct}}%;"></div>
         </div>
         <span class="lhm-text-xs lhm-muted" data-sim-progress-label>{{tool.statusMessage}}</span>
       </div>
-    {{else if tool.statusMessage}}
-      <div class="lhm-text-xs lhm-muted">{{tool.statusMessage}}</div>
     {{/if}}
   </div>
 
   {{!-- 4. Simulation Results Dashboard --}}
   {{#if tool.hasResults}}
     <div class="lhm-card lhm-sim-results">
+      {{#if tool.resultsStale}}
+        <div class="lhm-sim-alert lhm-sim-alert-warn" role="status">
+          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+          Roster or scenario settings were edited since this run. Click <strong>Run Simulation</strong> to refresh results.
+        </div>
+      {{/if}}
+
       <div class="lhm-row lhm-row-between lhm-wrap">
         <div class="lhm-row lhm-wrap">
-          <h3 class="lhm-section-title"><i class="fa-solid fa-chart-column"></i> {{tool.results.verdict}}</h3>
-          <span class="lhm-badge">{{tool.results.trialsRun}} trials • {{tool.results.durationMs}} ms • Seed {{tool.results.seed}}</span>
+          <h3 class="lhm-section-title"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> {{tool.results.verdict}}</h3>
+          <span class="lhm-badge">
+            {{tool.results.trialsRun}}{{#if tool.results.cancelled}}/{{tool.results.requestedTrials}} (Partial){{/if}} trials • {{tool.results.durationMs}} ms • Seed {{tool.results.seed}} • #{{tool.results.configHash}}
+          </span>
         </div>
-        <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="whisperSummary">
-          <i class="fa-solid fa-comment-dots"></i> Whisper Summary to GM Chat
-        </button>
+        <div class="lhm-row lhm-wrap">
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="exportJson">
+            <i class="fa-solid fa-file-code" aria-hidden="true"></i> Export JSON
+          </button>
+          <button type="button" class="lhm-btn-xs" data-action="toolAction" data-sub-action="whisperSummary">
+            <i class="fa-solid fa-comment-dots" aria-hidden="true"></i> Whisper Summary to GM Chat
+          </button>
+        </div>
       </div>
 
-      {{!-- Win-Rate Split Bar --}}
+      {{!-- Win-Rate Split Bar with Wilson 95% Confidence Intervals --}}
       <div class="lhm-sim-winbar-wrap">
-        <div class="lhm-row lhm-row-between lhm-text-xs">
-          <strong>Party Win: {{tool.results.partyWinRate}}% ({{tool.results.partyWins}})</strong>
-          {{#if tool.results.draws}}<span class="lhm-muted">Draw: {{tool.results.drawRate}}%</span>{{/if}}
-          <strong>Enemy Win: {{tool.results.enemyWinRate}}% ({{tool.results.enemyWins}})</strong>
+        <div class="lhm-row lhm-row-between lhm-wrap lhm-text-xs">
+          <strong>
+            <i class="fa-solid fa-shield" aria-hidden="true"></i>
+            Party Win: {{tool.results.partyWinRate}}% ({{tool.results.partyWins}})
+            <span class="lhm-muted">[95% CI: {{tool.results.partyWinCI.low}}–{{tool.results.partyWinCI.high}}%]</span>
+          </strong>
+          {{#if tool.results.draws}}
+            <span class="lhm-muted">Timeout/Mutual: {{tool.results.drawRate}}% ({{tool.results.draws}})</span>
+          {{/if}}
+          <strong>
+            <i class="fa-solid fa-skull" aria-hidden="true"></i>
+            Enemy Win: {{tool.results.enemyWinRate}}% ({{tool.results.enemyWins}})
+            <span class="lhm-muted">[95% CI: {{tool.results.enemyWinCI.low}}–{{tool.results.enemyWinCI.high}}%]</span>
+          </strong>
         </div>
         <div class="lhm-sim-winbar" role="img" aria-label="Party {{tool.results.partyWinRate}}% vs Enemy {{tool.results.enemyWinRate}}%">
           <div class="lhm-sim-winbar-party" style="width: {{tool.results.partyWinRate}}%;"></div>
@@ -563,29 +818,40 @@
           {{/if}}
           <div class="lhm-sim-winbar-enemy" style="width: {{tool.results.enemyWinRate}}%;"></div>
         </div>
+        <div class="lhm-muted lhm-text-xs">
+          95% Wilson intervals reflect Monte Carlo dice sampling variance only, not unmodeled abilities or terrain.
+        </div>
       </div>
 
-      {{!-- Headline Metric Cards --}}
+      {{!-- Headline Metric Cards (Strictly Separating Party KO vs True TPK!) --}}
       <div class="lhm-sim-metrics-grid">
-        <div class="lhm-sim-metric">
-          <span class="lhm-muted lhm-text-xs">TPK Risk</span>
-          <strong>{{tool.results.tpkRate}}%</strong>
+        <div class="lhm-sim-metric" title="All original PCs strictly Dead (Dying 4+ / Massive Damage)">
+          <span class="lhm-muted lhm-text-xs">True TPK (All PCs Dead)</span>
+          <strong>{{tool.results.trueTpkRate}}% <span class="lhm-muted lhm-text-xs">({{tool.results.trueTpkCI.low}}–{{tool.results.trueTpkCI.high}}%)</span></strong>
         </div>
-        <div class="lhm-sim-metric">
-          <span class="lhm-muted lhm-text-xs">Any PC Drops to 0 HP</span>
-          <strong>{{tool.results.anyPcDownRate}}%</strong>
+        <div class="lhm-sim-metric" title="All party combatants unconscious or dead at combat end">
+          <span class="lhm-muted lhm-text-xs">Party Knockout / Defeat</span>
+          <strong>{{tool.results.partyIncapacitationRate}}%</strong>
         </div>
-        <div class="lhm-sim-metric">
-          <span class="lhm-muted lhm-text-xs">Avg Rounds (Min–Max)</span>
-          <strong>{{tool.results.avgRounds}} ({{tool.results.minRounds}}–{{tool.results.maxRounds}})</strong>
+        <div class="lhm-sim-metric" title="At least one PC dropped to 0 HP during the encounter">
+          <span class="lhm-muted lhm-text-xs">Any PC Down / Any Dead</span>
+          <strong>{{tool.results.anyPcDownRate}}% / {{tool.results.anyPcDeathRate}}%</strong>
         </div>
-        <div class="lhm-sim-metric">
-          <span class="lhm-muted lhm-text-xs">Avg Party HP Left</span>
-          <strong>{{tool.results.avgPartyHpPct}}%</strong>
+        <div class="lhm-sim-metric" title="Mean rounds and P10–P90 quantile span">
+          <span class="lhm-muted lhm-text-xs">Rounds Avg (P10–P90)</span>
+          <strong>{{tool.results.avgRounds}} ({{tool.results.p10Rounds}}–{{tool.results.p90Rounds}})</strong>
         </div>
-        <div class="lhm-sim-metric">
-          <span class="lhm-muted lhm-text-xs">PF2e XP Budget</span>
-          <strong>{{tool.results.budget.severity}} ({{tool.results.budget.totalXp}} XP)</strong>
+        <div class="lhm-sim-metric" title="Remaining Party HP across all trials (including 0% in defeats)">
+          <span class="lhm-muted lhm-text-xs">Party HP Left (P10–P90)</span>
+          <strong>{{tool.results.avgPartyHpPct}}% ({{tool.results.p10PartyHpPct}}–{{tool.results.p90PartyHpPct}}%)</strong>
+        </div>
+        <div class="lhm-sim-metric" title="Average ranked slots/focus spent & damage mitigated by IWR/Shields/Champion">
+          <span class="lhm-muted lhm-text-xs">Slots Spent / Mitigated</span>
+          <strong>{{tool.results.avgSlotsSpent}} slots • {{tool.results.avgDamagePrevented}} prevented</strong>
+        </div>
+        <div class="lhm-sim-metric" title="Official GM Core Encounter XP Budget vs Standard 4-PC XP Award">
+          <span class="lhm-muted lhm-text-xs">PF2e XP Budget (Award)</span>
+          <strong>{{tool.results.budget.severity}} ({{tool.results.budget.totalXp}} XP • {{tool.results.budget.awardedXp}} Award)</strong>
         </div>
       </div>
 
@@ -594,15 +860,18 @@
         <table class="lhm-table">
           <thead>
             <tr>
-              <th>Side</th>
-              <th>Combatant</th>
-              <th>Lvl</th>
-              <th>Avg Dmg</th>
-              <th>Avg Heal</th>
-              <th>HP Left</th>
-              <th>Survived</th>
-              <th>Downed</th>
-              <th>Top Action</th>
+              <th scope="col">Side</th>
+              <th scope="col">Combatant</th>
+              <th scope="col">Lvl</th>
+              <th scope="col" title="Mean actual HP damage dealt per combatant copy">Avg Dmg</th>
+              <th scope="col" title="Mean damage per trial round">DPR/Rd</th>
+              <th scope="col" title="Mean effective HP healed">Avg Heal</th>
+              <th scope="col" title="Mean damage prevented by IWR, Shield Block, Temp HP, and Champion">Prevented</th>
+              <th scope="col" title="Mean ending HP % across all trials">HP Left</th>
+              <th scope="col" title="Conscious and active at combat end">Active</th>
+              <th scope="col" title="Dropped to 0 HP at least once">Downed</th>
+              <th scope="col" title="Strictly Dead at combat end">Dead</th>
+              <th scope="col">Top Action</th>
             </tr>
           </thead>
           <tbody>
@@ -612,10 +881,13 @@
                 <td><strong>{{name}}</strong></td>
                 <td>{{level}}</td>
                 <td>{{avgDamageDealt}}</td>
+                <td>{{avgDprPerTrialRound}}</td>
                 <td>{{avgHealingDone}}</td>
+                <td>{{avgDamagePrevented}}</td>
                 <td>{{avgHpRemainingPct}}%</td>
                 <td>{{survivalRate}}%</td>
                 <td>{{downedRate}}%</td>
+                <td>{{deathRate}}%</td>
                 <td class="lhm-muted">{{topAction}}</td>
               </tr>
             {{/each}}
@@ -623,28 +895,41 @@
         </table>
       </div>
 
-      {{!-- Sample Play-by-Play Combat Log --}}
-      {{#if tool.activeSampleLog}}
-        <div class="lhm-sim-log-box">
-          <div class="lhm-row lhm-row-between lhm-wrap">
-            <strong>Representative Combat Log ({{tool.activeSampleLog.rounds}} Rounds)</strong>
-            <div class="lhm-row">
-              {{#if tool.hasPartyWinLog}}
-                <button type="button" class="lhm-btn-xs {{#if tool.isPartyLogActive}}lhm-btn-primary{{/if}}" data-action="toolAction" data-sub-action="switchLogTab" data-log-tab="party-win">
-                  Party Win Sample
-                </button>
-              {{/if}}
-              {{#if tool.hasEnemyWinLog}}
-                <button type="button" class="lhm-btn-xs {{#if tool.isEnemyLogActive}}lhm-btn-primary{{/if}}" data-action="toolAction" data-sub-action="switchLogTab" data-log-tab="enemy-win">
-                  Enemy Win Sample
-                </button>
-              {{/if}}
-            </div>
+      {{!-- Sample Play-by-Play Combat Log (Deterministically Replayed Median Trial) --}}
+      <div class="lhm-sim-log-box">
+        <div class="lhm-row lhm-row-between lhm-wrap">
+          <div class="lhm-row lhm-wrap">
+            <strong>
+              Representative Median Trial Log
+              {{#if tool.activeSampleLog}}({{tool.activeSampleLog.rounds}} Rds • Trial Seed {{tool.activeSampleLog.trialSeed}}){{/if}}
+            </strong>
           </div>
-          <pre class="lhm-sim-log-pre">{{#each tool.activeSampleLog.lines}}{{this}}
-{{/each}}</pre>
+          <div class="lhm-row lhm-wrap">
+            <input type="text" class="lhm-input-sm lhm-sim-log-filter" aria-label="Filter combat log lines" data-field="logFilterQuery" data-live-input="true" value="{{tool.logFilterQuery}}" placeholder="Filter actor/action..." />
+            {{#if tool.hasPartyWinLog}}
+              <button type="button" class="lhm-btn-xs {{#if tool.isPartyLogActive}}lhm-btn-primary{{/if}}" data-action="toolAction" data-sub-action="switchLogTab" data-log-tab="party-win">
+                Party Win Sample
+              </button>
+            {{/if}}
+            {{#if tool.hasEnemyWinLog}}
+              <button type="button" class="lhm-btn-xs {{#if tool.isEnemyLogActive}}lhm-btn-primary{{/if}}" data-action="toolAction" data-sub-action="switchLogTab" data-log-tab="enemy-win">
+                Enemy Win Sample
+              </button>
+            {{else}}
+              <span class="lhm-muted lhm-text-xs">(0 Enemy Wins in sample)</span>
+            {{/if}}
+            {{#if tool.hasDrawLog}}
+              <button type="button" class="lhm-btn-xs {{#if tool.isDrawLogActive}}lhm-btn-primary{{/if}}" data-action="toolAction" data-sub-action="switchLogTab" data-log-tab="draw">
+                Draw / Timeout Sample
+              </button>
+            {{/if}}
+          </div>
         </div>
-      {{/if}}
+        {{#if tool.activeSampleLog}}
+          <pre class="lhm-sim-log-pre">{{#each tool.filteredLogLines}}{{this}}
+{{/each}}</pre>
+        {{/if}}
+      </div>
     </div>
   {{/if}}
 </div>

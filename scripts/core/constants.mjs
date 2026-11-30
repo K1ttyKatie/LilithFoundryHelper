@@ -373,11 +373,20 @@ export const SPELLBOOK_ICONS = Object.freeze([
 
 export const COMBAT_SIM_DEFAULTS = Object.freeze({
   trials: 500,
+  maxRounds: 25,
   startingDistance: 30,
+  spatialMode: "grid-2d",
   clustering: "normal",
-  flankingMode: "realistic",
+  flankingMode: "auto",
   targetPolicy: "focus-fire",
+  partyPolicy: "tactical",
+  enemyPolicy: "tactical",
+  knowledgeMode: "tactical",
+  iwrMode: "remaster",
+  rulesetMode: "remaster",
   resourceMode: "full",
+  consumablesMode: "equipped",
   allowHealing: true,
-  pcDyingRules: true
+  pcDyingRules: true,
+  useHeroPoints: false
 });
