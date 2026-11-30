@@ -3,7 +3,7 @@
  */
 
 export const MODULE_ID = "lilith-helper-module";
-export const MODULE_VERSION = "0.4.0";
+export const MODULE_VERSION = "0.5.0";
 
 export const SETTINGS = {
   ALLOW_ASSISTANT_GM: "allowAssistantGM",
@@ -63,6 +63,13 @@ export const TOOLS = [
     icon: "fa-solid fa-book-sparkles",
     labelKey: "lilith-helper-module.Tools.FeatureBrowser.Title",
     shortDescKey: "lilith-helper-module.Tools.FeatureBrowser.ShortDesc"
+  },
+  {
+    id: "combat-simulator",
+    category: "actors",
+    icon: "fa-solid fa-shield-halved",
+    labelKey: "lilith-helper-module.Tools.CombatSimulator.Title",
+    shortDescKey: "lilith-helper-module.Tools.CombatSimulator.ShortDesc"
   },
   {
     id: "spawner",
@@ -363,3 +370,12 @@ export const SPELLBOOK_ICONS = Object.freeze([
   { id: "journal",   label: "Scholar's Tome",     img: "icons/sundries/books/book-embossed-bound-brown.webp" },
   { id: "arcane",    label: "Mystic Tome",        img: "icons/sundries/books/book-symbol-purple.webp" }
 ]);
+
+export const COMBAT_SIM_DEFAULTS = Object.freeze({
+  trials: 500,
+  startingDistance: 30,
+  clustering: "normal",
+  flankingMode: "auto",
+  targetPolicy: "focus-fire",
+  pcDyingRules: true
+});

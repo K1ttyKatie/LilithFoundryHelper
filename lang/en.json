@@ -46,6 +46,10 @@
         "Title": "NPC Feature Browser",
         "ShortDesc": "Browse PF2e feats & actions, auto-scale Class DCs, convert to NPC actions, and batch add."
       },
+      "CombatSimulator": {
+        "Title": "Combat Encounter Simulator",
+        "ShortDesc": "Pit Party vs Enemy rosters with weapon, spell, and tactical controls to estimate win odds and survivability."
+      },
       "Spawner": {
         "Title": "Random Token Spawner",
         "ShortDesc": "Roll random actors from folders with 2D layout preview, lock/pin, and slot swapping."

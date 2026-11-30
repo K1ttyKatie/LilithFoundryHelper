@@ -893,6 +893,263 @@
   background: var(--lhm-surface);
 }
 
+/* Combat Encounter Simulator */
+.lilith-helper-module .lhm-sim-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-block-size: 11.5rem;
+  overflow-y: auto;
+  padding-inline-end: 0.2rem;
+}
+
+.lilith-helper-module .lhm-sim-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--lhm-border);
+  border-radius: 4px;
+  background: var(--lhm-surface);
+}
+
+.lilith-helper-module .lhm-sim-picker-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.lilith-helper-module .lhm-sim-btn-party {
+  border-color: rgba(46, 160, 67, 0.55);
+}
+
+.lilith-helper-module .lhm-sim-btn-enemy {
+  border-color: rgba(201, 56, 56, 0.55);
+}
+
+.lilith-helper-module .lhm-sim-sides-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--lhm-gap);
+}
+
+.lilith-helper-module .lhm-sim-side-party {
+  border-top: 3px solid #2ea043;
+}
+
+.lilith-helper-module .lhm-sim-side-enemy {
+  border-top: 3px solid #c93838;
+}
+
+.lilith-helper-module .lhm-sim-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.lilith-helper-module .lhm-sim-unit-card {
+  border: 1px solid var(--lhm-border);
+  border-radius: var(--lhm-radius);
+  background: var(--lhm-surface);
+  padding: 0.45rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.lilith-helper-module .lhm-sim-unit-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.lilith-helper-module .lhm-sim-unit-title {
+  flex: 1;
+  min-inline-size: 10rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.lilith-helper-module .lhm-sim-unit-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.lilith-helper-module .lhm-sim-qty-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+}
+
+.lilith-helper-module .lhm-sim-qty-input {
+  inline-size: 3.1rem;
+  padding: 0.15rem 0.25rem;
+}
+
+.lilith-helper-module .lhm-sim-adj-select {
+  max-inline-size: 7.5rem;
+  font-size: 0.78rem;
+}
+
+.lilith-helper-module .lhm-sim-drawer {
+  border-top: 1px dashed var(--lhm-border);
+  padding-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.lilith-helper-module .lhm-sim-drawer-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.lilith-helper-module .lhm-sim-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  max-block-size: 9rem;
+  overflow-y: auto;
+  padding: 0.3rem;
+  border: 1px solid var(--lhm-border);
+  border-radius: 4px;
+}
+
+.lilith-helper-module .lhm-sim-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.lilith-helper-module .lhm-sim-unmodeled-box {
+  padding: 0.35rem 0.45rem;
+  border-radius: 4px;
+  background: rgba(201, 162, 39, 0.12);
+  border: 1px solid rgba(201, 162, 39, 0.45);
+  font-size: 0.8rem;
+}
+
+.lilith-helper-module .lhm-sim-inline-field {
+  min-inline-size: 8.5rem;
+}
+
+.lilith-helper-module .lhm-sim-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.lilith-helper-module .lhm-sim-progress-track {
+  inline-size: 100%;
+  block-size: 0.55rem;
+  border-radius: 999px;
+  background: var(--lhm-surface-strong);
+  overflow: hidden;
+}
+
+.lilith-helper-module .lhm-sim-progress-fill {
+  block-size: 100%;
+  background: var(--lhm-gold);
+  transition: width 120ms ease;
+}
+
+.lilith-helper-module .lhm-sim-winbar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.lilith-helper-module .lhm-sim-winbar {
+  display: flex;
+  inline-size: 100%;
+  block-size: 1.05rem;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--lhm-border);
+  background: var(--lhm-surface-strong);
+}
+
+.lilith-helper-module .lhm-sim-winbar-party {
+  background: linear-gradient(90deg, #2ea043, #48c764);
+}
+
+.lilith-helper-module .lhm-sim-winbar-draw {
+  background: #888888;
+}
+
+.lilith-helper-module .lhm-sim-winbar-enemy {
+  background: linear-gradient(90deg, #c93838, #991b1b);
+}
+
+.lilith-helper-module .lhm-sim-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.45rem;
+}
+
+.lilith-helper-module .lhm-sim-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--lhm-border);
+  border-radius: var(--lhm-radius);
+  background: var(--lhm-surface);
+}
+
+.lilith-helper-module .lhm-sim-tag-party {
+  border-color: rgba(46, 160, 67, 0.55);
+}
+
+.lilith-helper-module .lhm-sim-tag-enemy {
+  border-color: rgba(201, 56, 56, 0.55);
+}
+
+.lilith-helper-module .lhm-sim-severity-trivial,
+.lilith-helper-module .lhm-sim-severity-low {
+  border-color: rgba(46, 160, 67, 0.6);
+}
+
+.lilith-helper-module .lhm-sim-severity-moderate {
+  border-color: rgba(201, 162, 39, 0.7);
+}
+
+.lilith-helper-module .lhm-sim-severity-severe,
+.lilith-helper-module .lhm-sim-severity-extreme,
+.lilith-helper-module .lhm-sim-severity-beyond-extreme {
+  border-color: rgba(201, 56, 56, 0.75);
+}
+
+.lilith-helper-module .lhm-sim-log-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lilith-helper-module .lhm-sim-log-pre {
+  margin: 0;
+  padding: 0.55rem;
+  max-block-size: 16rem;
+  overflow: auto;
+  border: 1px solid var(--lhm-border);
+  border-radius: var(--lhm-radius);
+  background: rgba(0, 0, 0, 0.22);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lilith-helper-module * {
     transition: none !important;

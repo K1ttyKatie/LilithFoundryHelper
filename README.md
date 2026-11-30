@@ -51,6 +51,7 @@ Available tool IDs for `.api.open(toolId)`:
 | `"stat-mapper"` | PF2e Unified Stat Mapper |
 | `"scaler"` | PF2e NPC Level Scaler |
 | `"feature-browser"` | PF2e NPC Feature & Ability Browser |
+| `"combat-simulator"` | PF2e Combat Encounter Simulator |
 | `"spawner"` | Random Token Spawner |
 | `"rescue"` | Broken Token Rescue (Search & Rescue) |
 | `"name-cleaner"` | Name Cleaner (Actors, Tokens & Journals) |
@@ -71,6 +72,7 @@ Every mutating tool follows a safe **Configure → Interactive Preview & Customi
 - **PF2e Stat Mapper**: Pick a Compendium NPC or World Actor (with a live HP/AC/Saves/Items summary card), preview target impact across selected tokens or an Actor folder, preserve names/art/linkedness and PF2e spellcasting/container IDs, and block self-mapping.
 - **NPC Level Scaler**: Scale NPCs using official PF2e GM Core tables (Levels `-1` to `24`) in Relative Delta or Target Range mode. Review before/after HP, AC, Attack, and DC diffs; **Lock/Pin** specific NPCs; **Re-roll Unlocked** or **Re-roll Single**; manually override any target level; strip Elite/Weak adjustments; sync unlinked scene tokens; and whisper a GM summary to chat.
 - **NPC Feature Browser**: 3-pane browser over all World and Compendium PF2e Feats & Actions with AND/OR trait filtering, Rule Element filtering, and live enriched rule previews. Target **Selected NPC Tokens** or an **Actor Folder**, use **Quick-Add** or a **Multi-Feature Staging Queue**, convert Feats → NPC Actions, auto-scale Class DCs by NPC level (with PF2e Easy/Standard/Hard/Very Hard/Custom adjustments), and skip duplicates automatically.
+- **Combat Encounter Simulator**: Read-only PF2e Monte Carlo encounter simulator. Search World Actors (PCs & NPCs) and Compendium Bestiaries (with `×N` quantity and Elite/Weak toggles) or load your active Party / selected tokens into Party vs Enemy rosters; customize per-actor weapons, spellcasting strategies, tactics, and manual overrides; compare simulated win odds, TPK risk, survivability, and play-by-play logs side-by-side with the official PF2e XP Encounter Budget.
 
 ### Tokens & Scene Repair
 - **Random Token Spawner**: Roll random actors from a folder (and subfolders) with a **2D SVG layout mini-map** (Centered Grid, Single Row, or Random Scatter anchored to Scene Center, Viewport Center, or Selected Token). **Lock/Pin** slots, **Swap** individual actors, and **Re-roll Unlocked** before placing.

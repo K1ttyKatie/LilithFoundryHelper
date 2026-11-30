@@ -10,6 +10,7 @@ export const TOOL_TEMPLATES = Object.freeze({
   "stat-mapper": `modules/${MODULE_ID}/templates/tools/stat-mapper.hbs`,
   "scaler": `modules/${MODULE_ID}/templates/tools/scaler.hbs`,
   "feature-browser": `modules/${MODULE_ID}/templates/tools/feature-browser.hbs`,
+  "combat-simulator": `modules/${MODULE_ID}/templates/tools/combat-simulator.hbs`,
   "spawner": `modules/${MODULE_ID}/templates/tools/spawner.hbs`,
   "rescue": `modules/${MODULE_ID}/templates/tools/rescue.hbs`,
   "name-cleaner": `modules/${MODULE_ID}/templates/tools/name-cleaner.hbs`,

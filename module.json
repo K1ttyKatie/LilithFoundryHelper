@@ -2,7 +2,7 @@
   "id": "lilith-helper-module",
   "title": "Lilith Helper Module",
   "description": "All-in-one GM workbench for Foundry VTT v14 and Pathfinder 2e: interactive visual previews, regeneration, per-row customization, guard rails, session rollback, PF2e spellbook generator & pricing, and local YouTube-to-MP3 music import across 12 actor, token, shop, spellbook, audio, and world utilities.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "authors": [
     {
       "name": "Lilith"

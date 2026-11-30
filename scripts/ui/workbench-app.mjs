@@ -10,6 +10,7 @@ import { getSetting, setSetting } from "../core/settings.mjs";
 import { ensureToolTemplatesLoaded, TOOL_TEMPLATES } from "../core/templates.mjs";
 
 import { ActorSearchController } from "./controllers/actor-search-controller.mjs";
+import { CombatSimulatorController } from "./controllers/combat-simulator-controller.mjs";
 import { FeatureBrowserController } from "./controllers/feature-browser-controller.mjs";
 import { HistoryController } from "./controllers/history-controller.mjs";
 import { ImporterController } from "./controllers/importer-controller.mjs";
@@ -75,6 +76,7 @@ export class LilithWorkbenchApp extends BaseApp {
       "stat-mapper": new StatMapperController(),
       "scaler": new ScalerController(),
       "feature-browser": new FeatureBrowserController(),
+      "combat-simulator": new CombatSimulatorController(),
       "spawner": new SpawnerController(),
       "rescue": new RescueController(),
       "name-cleaner": new NameCleanerController(),
